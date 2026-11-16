@@ -39,6 +39,13 @@ CSRF_TRUSTED_ORIGINS = [
     "https://dusafilms.onrender.com",
 ]
 
+# Local development: allow form POSTs over plain http (no effect in production)
+if DEBUG:
+    CSRF_TRUSTED_ORIGINS += [
+        "http://127.0.0.1:8000",
+        "http://localhost:8000",
+    ]
+
 # ==================================================
 # APPLICATIONS
 # ==================================================
@@ -157,20 +164,43 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
 
 # ==================================================
+# MEDIA (local dev serving; production uses Cloudinary)
+# Required by dusa/urls.py static(...) when DEBUG=True
+# ==================================================
+MEDIA_URL = os.getenv("MEDIA_URL", "/media/")
+MEDIA_ROOT = BASE_DIR / "media"
+
+# ==================================================
 # CLOUDINARY (MEDIA STORAGE) — FIXED
 # ==================================================
 DEFAULT_FILE_STORAGE = 'cloudinary_storage.storage.MediaCloudinaryStorage'
 
 # ==================================================
-# EMAIL (BREVO / SENDINBLUE)
+# EMAIL (Brevo by default; Gmail SMTP when configured)
 # ==================================================
-EMAIL_BACKEND = "anymail.backends.brevo.EmailBackend"
+# If EMAIL_HOST_PASSWORD is set (e.g. a Gmail app password), the SMTP
+# backend is used automatically; otherwise Brevo (anymail) is used.
+# Production (Render) has no EMAIL_HOST_PASSWORD -> stays on Brevo.
+if os.getenv("EMAIL_HOST_PASSWORD"):
+    EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "django.core.mail.backends.smtp.EmailBackend")
+    EMAIL_HOST = os.getenv("EMAIL_HOST", "smtp.gmail.com")
+    EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
+    EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "True") == "True"
+    EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", os.getenv("DEFAULT_FROM_EMAIL"))
+    EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD")
+else:
+    EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "anymail.backends.brevo.EmailBackend")
 
 ANYMAIL = {
     "BREVO_API_KEY": os.getenv("BREVO_API_KEY"),
 }
 
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL")
+
+# Local dev fallback: with no Brevo key and no SMTP password, print
+# emails to the console instead of crashing (signals call send_mail).
+if DEBUG and not os.getenv("BREVO_API_KEY") and not os.getenv("EMAIL_HOST_PASSWORD"):
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
 # ==================================================
 # PRODUCTION SECURITY
