@@ -1,4 +1,5 @@
 import os
+from datetime import timedelta
 from pathlib import Path
 from dotenv import load_dotenv
 import dj_database_url
@@ -63,6 +64,12 @@ INSTALLED_APPS = [
     'cloudinary',
     'cloudinary_storage',
 
+    # REST API (Phase 2)
+    'rest_framework',
+    'django_filters',
+    'corsheaders',
+    'api',
+
     'anymail',
     'accounts',
     'movies',
@@ -77,6 +84,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
+    'corsheaders.middleware.CorsMiddleware',   # REST API (must precede CommonMiddleware)
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -251,4 +259,46 @@ if os.getenv('CLOUDINARY_URL'):
     CLOUDINARY_STORAGE = {
         'CLOUDINARY_URL': os.getenv('CLOUDINARY_URL')
     }
+
+# ==================================================
+# REST API (Phase 2)
+# ==================================================
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'rest_framework_simplejwt.authentication.JWTAuthentication',
+        # keep session auth so the browsable API & admin stay usable in dev
+        'rest_framework.authentication.SessionAuthentication',
+    ],
+    'DEFAULT_PERMISSION_CLASSES': [
+        'rest_framework.permissions.AllowAny',
+    ],
+    'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
+    'PAGE_SIZE': 20,
+    'DEFAULT_FILTER_BACKENDS': [
+        'django_filters.rest_framework.DjangoFilterBackend',
+        'rest_framework.filters.SearchFilter',
+        'rest_framework.filters.OrderingFilter',
+    ],
+}
+
+SIMPLE_JWT = {
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=60),
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=30),
+    'ROTATE_REFRESH_TOKENS': False,
+    'AUTH_HEADER_TYPES': ('Bearer',),
+}
+
+# ==================================================
+# CORS (env-driven; defaults cover local Vite dev)
+# ==================================================
+_CORS_ENV = os.getenv('CORS_ALLOWED_ORIGINS')
+if _CORS_ENV:
+    CORS_ALLOWED_ORIGINS = [o.strip() for o in _CORS_ENV.split(',') if o.strip()]
+elif DEBUG:
+    CORS_ALLOWED_ORIGINS = [
+        'http://localhost:5173',
+        'http://127.0.0.1:5173',
+    ]
+# In production without CORS_ALLOWED_ORIGINS set, CORS stays disabled
+# (same-origin), matching the current template-based site.
 

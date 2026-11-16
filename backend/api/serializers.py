@@ -1,0 +1,231 @@
+from rest_framework import serializers
+from django.contrib.auth.models import User
+from movies.models import (
+    Category, Movie, Comment, Reply, WatchLater, MovieRating,
+    WatchProgress, WatchedMovie, TeamMember,
+)
+from announcements.models import Announcement
+from contact.models import ContactMessage
+
+
+def _clean_time_ago(value):
+    """Normalize Django's timesince() output (non-breaking spaces) for JSON."""
+    return value.replace('\u00a0', ' ') if value else value
+
+
+class CategorySerializer(serializers.ModelSerializer):
+    movies_count = serializers.SerializerMethodField()
+    image_url = serializers.SerializerMethodField()
+    class Meta:
+        model = Category
+        fields = ['id', 'name', 'slug', 'image_url', 'movies_count', 'followers_count']
+
+    def get_movies_count(self, obj):
+        return obj.movies.count()
+
+    def get_image_url(self, obj):
+        try:
+            return obj.image.url if obj.image else None
+        except Exception:
+            return None
+
+
+class MovieListSerializer(serializers.ModelSerializer):
+    """Lightweight serializer for horizontal rows / grids."""
+    category = CategorySerializer(read_only=True)
+    thumbnail_url = serializers.SerializerMethodField()
+    time_ago = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Movie
+        fields = [
+            'id', 'title', 'slug', 'description', 'category',
+            'thumbnail_url', 'video_url', 'upload_time', 'time_ago',
+            'average_rating', 'ratings_count', 'comments_count',
+        ]
+
+    def get_thumbnail_url(self, obj):
+        try:
+            return obj.thumbnail.url if obj.thumbnail else None
+        except Exception:
+            return None
+
+    def get_time_ago(self, obj):
+        return _clean_time_ago(obj.time_ago)
+
+
+class MovieDetailSerializer(MovieListSerializer):
+    """Full serializer for the movie detail page."""
+    download_link = serializers.URLField(read_only=True)
+    related = serializers.SerializerMethodField()
+
+    class Meta(MovieListSerializer.Meta):
+        fields = MovieListSerializer.Meta.fields + ['download_link', 'related']
+
+    def get_related(self, obj):
+        return MovieListSerializer(obj.related_movies, many=True).data
+
+
+class ReplySerializer(serializers.ModelSerializer):
+    username = serializers.CharField(source='user.username', read_only=True, default=None)
+    avatar_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Reply
+        fields = [
+            'id', 'username', 'guest_name', 'text', 'created_at',
+            'time_ago', 'likes_count', 'avatar_url',
+        ]
+
+    def get_time_ago(self, obj):
+        return _clean_time_ago(obj.time_ago)
+
+    def get_avatar_url(self, obj):
+        if obj.user:
+            try:
+                return obj.user.profile.profile_photo.url
+            except Exception:
+                pass
+        return None
+
+
+class CommentSerializer(serializers.ModelSerializer):
+    username = serializers.CharField(source='user.username', read_only=True, default=None)
+    avatar_url = serializers.SerializerMethodField()
+    replies = ReplySerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Comment
+        fields = [
+            'id', 'movie', 'username', 'guest_name', 'text', 'created_at', 'time_ago',
+            'likes_count', 'replies_count', 'replies', 'avatar_url',
+        ]
+
+    def get_time_ago(self, obj):
+        return _clean_time_ago(obj.time_ago)
+
+    def get_avatar_url(self, obj):
+        if obj.user:
+            try:
+                return obj.user.profile.profile_photo.url
+            except Exception:
+                pass
+        return None
+
+
+class WatchLaterSerializer(serializers.ModelSerializer):
+    movie = MovieListSerializer(read_only=True)
+
+    class Meta:
+        model = WatchLater
+        fields = ['id', 'movie', 'added_at']
+
+
+class MovieRatingSerializer(serializers.ModelSerializer):
+    username = serializers.CharField(source='user.username', read_only=True)
+
+    class Meta:
+        model = MovieRating
+        fields = ['id', 'username', 'movie', 'rating', 'created_at']
+        read_only_fields = ['user', 'movie']
+
+    def validate_rating(self, value):
+        if not 1 <= value <= 5:
+            raise serializers.ValidationError("Rating must be between 1 and 5.")
+        return value
+
+
+class WatchProgressSerializer(serializers.ModelSerializer):
+    movie_slug = serializers.CharField(source='movie.slug', read_only=True)
+
+    class Meta:
+        model = WatchProgress
+        fields = ['id', 'movie', 'movie_slug', 'progress_percent', 'last_watched']
+        read_only_fields = ['user', 'movie']
+
+
+class WatchedMovieSerializer(serializers.ModelSerializer):
+    movie = MovieListSerializer(read_only=True)
+
+    class Meta:
+        model = WatchedMovie
+        fields = ['id', 'movie', 'watched_at']
+
+
+class AnnouncementSerializer(serializers.ModelSerializer):
+    created_by = serializers.CharField(source='created_by.username', read_only=True)
+
+    class Meta:
+        model = Announcement
+        fields = ['id', 'title', 'message', 'created_by', 'created_at']
+
+
+class TeamMemberSerializer(serializers.ModelSerializer):
+    display_role = serializers.CharField(read_only=True)
+    photo_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = TeamMember
+        fields = [
+            'id', 'name', 'role', 'display_role', 'bio', 'photo_url',
+            'email', 'phone', 'whatsapp', 'linkedin', 'display_order',
+        ]
+
+    def get_photo_url(self, obj):
+        try:
+            return obj.photo.url if obj.photo else None
+        except Exception:
+            return None
+
+
+class ContactMessageSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ContactMessage
+        fields = ['id', 'name', 'email', 'message', 'created_at']
+        read_only_fields = ['id', 'created_at']
+
+
+# -----------------------------
+# AUTH
+# -----------------------------
+
+class UserSerializer(serializers.ModelSerializer):
+    avatar_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = User
+        fields = ['id', 'username', 'email', 'first_name', 'last_name', 'is_staff', 'avatar_url']
+
+    def get_avatar_url(self, obj):
+        try:
+            return obj.profile.profile_photo.url
+        except Exception:
+            return None
+
+
+class RegisterSerializer(serializers.ModelSerializer):
+    password = serializers.CharField(write_only=True, min_length=8)
+
+    class Meta:
+        model = User
+        fields = ['username', 'email', 'password', 'first_name', 'last_name']
+
+    def validate_username(self, value):
+        if User.objects.filter(username__iexact=value).exists():
+            raise serializers.ValidationError("Username already taken.")
+        return value.lower()
+
+    def validate_email(self, value):
+        if User.objects.filter(email__iexact=value).exists():
+            raise serializers.ValidationError("Email already registered.")
+        return value
+
+    def create(self, validated_data):
+        user = User.objects.create_user(
+            username=validated_data['username'],
+            email=validated_data.get('email', ''),
+            password=validated_data['password'],
+            first_name=validated_data.get('first_name', ''),
+            last_name=validated_data.get('last_name', ''),
+        )
+        return user

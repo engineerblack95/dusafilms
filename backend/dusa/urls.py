@@ -17,6 +17,9 @@ urlpatterns = [
     
     # Movies - this will handle all movie-related URLs including home
     path('', include('movies.urls')),
+
+    # REST API v1 (Phase 2) - JSON endpoints for the React frontend
+    path('api/v1/', include('api.urls')),
 ]
 
 if settings.DEBUG:
