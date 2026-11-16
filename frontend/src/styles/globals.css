@@ -1,0 +1,49 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================
+   Dusafilms global styles — dark cinema theme
+   ============================================ */
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  min-height: 100vh;
+}
+
+body {
+  @apply bg-ink-black text-pure-white font-sans antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Numerals for stats/ratings */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Premium focus ring (red) — WCAG visible focus */
+*:focus-visible {
+  outline: 2px solid theme('colors.brand-red');
+  outline-offset: 2px;
+}
+
+/* Custom scrollbar — subtle dark theme */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: theme('colors.ink-black');
+}
+::-webkit-scrollbar-thumb {
+  background: theme('colors.ink-border');
+  border-radius: 8px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: theme('colors.hint-white');
+}
