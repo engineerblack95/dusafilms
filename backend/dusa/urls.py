@@ -17,6 +17,18 @@ def api_health(request):
         db_ok = False
     return JsonResponse({'status': 'ok' if db_ok else 'degraded', 'database': db_ok})
 
+
+def api_models_stub(request):
+    """
+    GET /v1/models — OpenAI-compatible probe stub.
+
+    Some local tools/monitors poll this endpoint (the OpenAI "list models"
+    convention) on whatever listens at :8000. Returning an empty model
+    list (instead of a 404) tells them "not an LLM server" gracefully and
+    keeps the dev-server log clean.
+    """
+    return JsonResponse({'object': 'list', 'data': []})
+
 urlpatterns = [
     # Handle admin with and without trailing slash
     path('admin', RedirectView.as_view(url='/admin/', permanent=True)),
@@ -26,6 +38,10 @@ urlpatterns = [
     # spellings so checkers that don't follow redirects get a 200.
     path('health', api_health, name='health-noslash'),
     path('health/', api_health, name='health'),
+
+    # OpenAI-style probe stub (see docstring above) — both spellings.
+    path('v1/models', api_models_stub, name='models-stub-noslash'),
+    path('v1/models/', api_models_stub, name='models-stub'),
 
     # Apps
     path('accounts/', include('accounts.urls')),
