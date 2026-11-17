@@ -12,5 +12,8 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    // Fail loudly instead of silently shifting to 5174/5175 — a shifted
+    // port breaks CORS (the backend allowlists 5173) and thus all auth.
+    strictPort: true,
   },
 })

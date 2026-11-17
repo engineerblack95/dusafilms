@@ -305,9 +305,16 @@ _CORS_ENV = os.getenv('CORS_ALLOWED_ORIGINS')
 if _CORS_ENV:
     CORS_ALLOWED_ORIGINS = [o.strip() for o in _CORS_ENV.split(',') if o.strip()]
 elif DEBUG:
+    # Vite's default port is 5173, but if an old dev server lingers Vite
+    # silently shifts to 5174/5175 — allow the neighborhood in DEBUG so
+    # auth/CORS never break from a port race.
     CORS_ALLOWED_ORIGINS = [
         'http://localhost:5173',
         'http://127.0.0.1:5173',
+        'http://localhost:5174',
+        'http://127.0.0.1:5174',
+        'http://localhost:5175',
+        'http://127.0.0.1:5175',
     ]
 # In production without CORS_ALLOWED_ORIGINS set, CORS stays disabled
 # (same-origin), matching the current template-based site.
