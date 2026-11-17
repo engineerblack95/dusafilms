@@ -30,7 +30,7 @@ export default function WatchPage() {
   const saveProgress = async (percent: number) => {
     if (!isAuthenticated || !slug) return
     const now = Date.now()
-    if (now - lastSaved.current < 10_000 || Math.abs(percent - lastSaved.current) < 1) return
+    if (now - lastSaved.current < 10_000) return
     lastSaved.current = now
     try {
       await api.post('/progress/', { movie_slug: slug, progress_percent: percent })

@@ -90,6 +90,14 @@ export interface WatchLaterEntry {
   added_at: string
 }
 
+export interface WatchProgressEntry {
+  id: number
+  movie: number
+  movie_slug: string
+  progress_percent: number
+  last_watched: string
+}
+
 /** DRF paginated response shape */
 export interface Paginated<T> {
   count: number

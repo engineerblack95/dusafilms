@@ -8,16 +8,12 @@ import WatchPage from '@/pages/WatchPage'
 import SearchPage from '@/pages/SearchPage'
 import GenresPage, { GenreDetailPage } from '@/pages/GenresPage'
 import WatchlistPage from '@/pages/WatchlistPage'
+import ContinueWatchingPage from '@/pages/ContinueWatchingPage'
+import ProfilePage from '@/pages/ProfilePage'
+import LoginPage from '@/pages/LoginPage'
+import RegisterPage from '@/pages/RegisterPage'
 import NotFound from '@/pages/NotFound'
-import {
-  ProfilePage,
-  SettingsPage,
-  PremiumPage,
-  LoginPage,
-  RegisterPage,
-  ContinueWatchingPage,
-  MoviesPage,
-} from '@/pages/Placeholders'
+import { MoviesPage, SettingsPage, PremiumPage } from '@/pages/Placeholders'
 
 export default function App() {
   return (
@@ -30,6 +26,7 @@ export default function App() {
           <Route path="/search" element={<SearchPage />} />
           <Route path="/genres" element={<GenresPage />} />
           <Route path="/genres/:slug" element={<GenreDetailPage />} />
+          {/* Auth-gated */}
           <Route
             path="/watchlist"
             element={
@@ -38,14 +35,29 @@ export default function App() {
               </ProtectedRoute>
             }
           />
-          {/* Phase 7 replaces these placeholders with real pages */}
-          <Route path="/movies" element={<MoviesPage />} />
-          <Route path="/continue-watching" element={<ContinueWatchingPage />} />
-          <Route path="/profile" element={<ProfilePage />} />
-          <Route path="/settings" element={<SettingsPage />} />
-          <Route path="/premium" element={<PremiumPage />} />
+          <Route
+            path="/continue-watching"
+            element={
+              <ProtectedRoute>
+                <ContinueWatchingPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/profile"
+            element={
+              <ProtectedRoute>
+                <ProfilePage />
+              </ProtectedRoute>
+            }
+          />
+          {/* Public */}
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          {/* Still placeholders */}
+          <Route path="/movies" element={<MoviesPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/premium" element={<PremiumPage />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
