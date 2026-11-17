@@ -10,11 +10,13 @@ import {
   User,
   LogIn,
   X,
+  Shield,
 } from 'lucide-react'
 import { Logo } from '@/components/Logo'
 import { Avatar } from '@/components/ui/Avatar'
 import { useAuthStore } from '@/store/authStore'
 import { useUiStore } from '@/store/uiStore'
+import { adminUrl } from '@/api/client'
 import { cn } from '@/lib/utils'
 
 const drawerNav = [
@@ -89,18 +91,32 @@ export function MobileDrawer() {
               </ul>
             </nav>
 
-            <div className="border-t border-ink-border p-3">
+            <div className="space-y-1 border-t border-ink-border p-3">
               {isAuthenticated && user ? (
-                <Link
-                  to="/profile"
-                  onClick={() => setOpen(false)}
-                  className="flex items-center gap-3 rounded-lg px-3 py-2 transition hover:bg-white/5"
-                >
-                  <Avatar src={user.avatar_url} name={user.username} size="sm" />
-                  <span className="min-w-0 flex-1 truncate text-sm text-white">
-                    {user.first_name || user.username}
-                  </span>
-                </Link>
+                <>
+                  {user.is_staff && (
+                    <a
+                      href={adminUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={() => setOpen(false)}
+                      className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-white transition hover:bg-white/5 hover:text-white"
+                    >
+                      <Shield className="h-5 w-5" aria-hidden />
+                      Admin Dashboard
+                    </a>
+                  )}
+                  <Link
+                    to="/profile"
+                    onClick={() => setOpen(false)}
+                    className="flex items-center gap-3 rounded-lg px-3 py-2 transition hover:bg-white/5"
+                  >
+                    <Avatar src={user.avatar_url} name={user.username} size="sm" />
+                    <span className="min-w-0 flex-1 truncate text-sm text-white">
+                      {user.first_name || user.username}
+                    </span>
+                  </Link>
+                </>
               ) : (
                 <button
                   onClick={() => {

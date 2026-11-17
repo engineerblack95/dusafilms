@@ -9,6 +9,12 @@ export const api = axios.create({
   headers: { 'Content-Type': 'application/json' },
 })
 
+/**
+ * Django admin dashboard URL — same origin as the API + /admin/.
+ * Works in dev (127.0.0.1:8000/admin/) and in production (Render URL/admin/).
+ */
+export const adminUrl = `${String(api.defaults.baseURL ?? '').replace(/\/api\/v1\/?$/, '')}/admin/`
+
 const ACCESS_KEY = 'dusa_access_token'
 const REFRESH_KEY = 'dusa_refresh_token'
 

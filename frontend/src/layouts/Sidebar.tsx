@@ -14,6 +14,7 @@ import {
   LogOut,
   Globe,
   Crown,
+  Shield,
   ChevronsLeft,
   ChevronsRight,
   ChevronDown,
@@ -24,6 +25,7 @@ import { toast } from '@/components/ui/Toast'
 import { useAuthStore } from '@/store/authStore'
 import { useUiStore } from '@/store/uiStore'
 import { fetchCategories } from '@/api/movies'
+import { adminUrl } from '@/api/client'
 import { cn } from '@/lib/utils'
 
 const primaryNav = [
@@ -118,6 +120,20 @@ export function Sidebar() {
             </span>
           )}
         </button>
+
+        {/* Admin dashboard — staff accounts only */}
+        {isAuthenticated && user?.is_staff && (
+          <a
+            href={adminUrl}
+            target="_blank"
+            rel="noreferrer"
+            title={collapsed ? 'Django Admin' : undefined}
+            className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-white transition hover:bg-white/5 hover:text-white"
+          >
+            <Shield className="h-5 w-5 shrink-0" aria-hidden />
+            {!collapsed && <span className="flex-1 text-left">Admin Dashboard</span>}
+          </a>
+        )}
 
         {isAuthenticated && user ? (
           <div className="flex items-center gap-3 rounded-lg px-3 py-2">
