@@ -246,8 +246,8 @@ ADMIN_DEBUG_TOKEN = os.getenv("ADMIN_DEBUG_TOKEN")
 SECURE_CONTENT_TYPE_NOSNIFF = False
 X_FRAME_OPTIONS = 'SAMEORIGIN'
 
-# Allow all origins for video testing (temporary)
-CORS_ALLOW_ALL_ORIGINS = True
+# NOTE: video files are served from Cloudinary/archive.org, not this origin,
+# so blanket CORS is no longer needed — CORS is env-driven below (Phase 8).
 
 # Ensure proper MIME types for video
 import mimetypes
@@ -279,6 +279,16 @@ REST_FRAMEWORK = {
         'rest_framework.filters.SearchFilter',
         'rest_framework.filters.OrderingFilter',
     ],
+    # Phase 8: basic abuse protection. Anonymous callers get 30 req/min,
+    # authenticated users 120 req/min (login/register included).
+    'DEFAULT_THROTTLE_CLASSES': [
+        'rest_framework.throttling.AnonRateThrottle',
+        'rest_framework.throttling.UserRateThrottle',
+    ],
+    'DEFAULT_THROTTLE_RATES': {
+        'anon': os.getenv('THROTTLE_ANON_RATE', '30/min'),
+        'user': os.getenv('THROTTLE_USER_RATE', '120/min'),
+    },
 }
 
 SIMPLE_JWT = {

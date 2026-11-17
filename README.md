@@ -1,45 +1,124 @@
 # Dusafilms — Monorepo
 
-Cinema-grade movie streaming platform. **Backend:** Django 5.2 + PostgreSQL (REST API via DRF).
-**Frontend:** React 18 + TypeScript + Vite (new, replaces the HTML template UI).
+Cinema-grade movie streaming platform, decoupled architecture:
+
+- **Backend** — Django 5.2 + PostgreSQL + Django REST Framework, JSON API under `/api/v1/`
+  (JWT auth via SimpleJWT). The original template-based HTML site still works unchanged.
+- **Frontend** — React 19 + TypeScript 7 + Vite + Tailwind CSS 3 + TanStack Query +
+  Zustand + React Hook Form/Zod + framer-motion. Premium Netflix-style dark UI.
 
 ## Structure
 
 ```
 dusafilms/
-├── backend/    # Django project (existing, production-proven)
-│   ├── dusa/           # project settings & root urls
-│   ├── accounts/ movies/ contact/ announcements/ analytics/   # apps
+├── backend/                 # Django project (production-proven)
+│   ├── dusa/                # settings.py, root urls.py, wsgi
+│   ├── api/                 # DRF layer (Phase 2): views, serializers, urls
+│   ├── accounts/ movies/ contact/ announcements/ analytics/
 │   ├── manage.py
 │   ├── requirements.txt
-│   └── .env            # local secrets (never commit)
-├── frontend/   # React SPA (Phase 3+)
+│   ├── .env                 # local secrets (never commit)
+│   └── .env.example         # template with every variable documented
+├── frontend/                # React SPA (Phases 3–7)
+│   ├── src/
+│   │   ├── api/             # axios client + auth/movie functions
+│   │   ├── components/      # ProtectedRoute, Logo, ui/ design system
+│   │   ├── layouts/         # Sidebar, Mobile drawer/tabbar, PublicLayout
+│   │   ├── pages/           # Home, MovieDetail, Watch, Search, Genres,
+│   │   │                    # Watchlist, ContinueWatching, Profile, Login, Register
+│   │   ├── store/           # authStore (JWT session), uiStore (sidebar)
+│   │   └── styles/
+│   ├── .env.example         # VITE_API_URL
+│   └── tailwind.config.js   # design tokens (brand red, ink palette, glows)
+├── render.yaml              # Render blueprint (backend + frontend + database)
 └── README.md
 ```
 
-## Backend — local development
+## Local development
+
+**Backend** (first time: create venv, `pip install -r requirements.txt`, copy
+`.env.example` → `.env`, run all migrations):
 
 ```bash
 cd backend
-venv\Scripts\activate          # Windows  (Linux/macOS: source venv/bin/activate)
-python manage.py runserver     # → http://127.0.0.1:8000
+venv\Scripts\activate                                # Windows (or source venv/bin/activate)
+python manage.py migrate
+python manage.py runserver                           # → http://127.0.0.1:8000
 ```
 
-- Local DB: PostgreSQL `dusafilms_db` (credentials in `backend/.env`)
-- Local admin: `Admin` / (password in `backend/.env`) → http://127.0.0.1:8000/admin/
-- Email (local): Gmail SMTP app password; production uses Brevo — configured in `.env`
-- Media (local & prod): Cloudinary — configured in `.env`
-
-## Deployment (current production)
-
-- Render Web Service, root `backend/`, start: `gunicorn dusa.wsgi:application`
-- ⚠️ Deploy scripts (`render.yaml`, `build.sh`, `Procfile`) moved into `backend/` in Phase 1 —
-  paths must be re-checked on the Render dashboard before the next production deploy.
-
-## Frontend — local development (after Phase 3)
+**Frontend:**
 
 ```bash
 cd frontend
 npm install
-npm run dev    # → http://localhost:5173 (talks to backend API at :8000)
+copy .env.example .env.local                         # Windows (cp on unix)
+npm run dev                                          # → http://localhost:5173
 ```
+
+The Vite dev server proxies nothing — the SPA calls Django directly at
+`VITE_API_URL` (default `http://127.0.0.1:8000/api/v1`). CORS for
+`localhost:5173` is pre-configured when `DEBUG=True` and `CORS_ALLOWED_ORIGINS`
+is unset.
+
+**Health check:** `GET /health` (or `/health/`) returns JSON with DB status —
+used by Render uptime monitoring.
+
+## API overview (`/api/v1/`)
+
+| Endpoint | Methods | Auth |
+|---|---|---|
+| `movies/`, `movies/{slug}/`, `movies/trending|new_releases|top_rated/` | GET | public |
+| `categories/` | GET | public |
+| `comments/?movie={slug}` · `comments/` | GET · POST | public · guest or user |
+| `auth/register/` · `auth/token/` · `auth/token/refresh/` · `auth/me/` | POST/GET | public · JWT |
+| `watch-later/` | GET/POST toggle | JWT |
+| `ratings/` | GET/POST upsert | JWT |
+| `progress/` | GET/POST upsert | JWT |
+| `announcements/`, `team/`, `contact/` | GET · POST | public |
+
+Rate limits: anonymous 30 req/min, authenticated 120 req/min
+(`THROTTLE_ANON_RATE` / `THROTTLE_USER_RATE` env-tunable).
+
+## Production deployment (Render)
+
+`render.yaml` at the repo root defines three things:
+1. **PostgreSQL** database
+2. **Web service** — Python, root dir `backend/`:
+   - build: `pip install -r requirements.txt && python manage.py migrate --noinput && python manage.py collectstatic --noinput`
+   - start: `gunicorn dusa.wsgi:application`
+   - health check path: `/health`
+   - required env vars: `DATABASE_URL` (from DB), `DJANGO_SECRET_KEY` (generated),
+     `DEBUG=False`, `BREVO_API_KEY`, `DEFAULT_FROM_EMAIL`, `CLOUDINARY_URL`,
+     `CORS_ALLOWED_ORIGINS=https://<your-frontend-url>.onrender.com`
+3. **Static site** — root dir `frontend/`:
+   - build: `npm ci && npm run build`, publish path `dist`
+   - env var: `VITE_API_URL=https://<your-backend-url>.onrender.com/api/v1`
+
+> ⚠️ The legacy blueprint at `backend/render.yaml` is superseded by the root
+> one — use the root file (or the Render dashboard) for new deploys.
+
+**Deploy checklist:**
+- [ ] Set `CORS_ALLOWED_ORIGINS` on the backend to the deployed frontend URL
+- [ ] Set `VITE_API_URL` on the frontend to the deployed backend URL
+- [ ] Verify `/health` returns `{"status": "ok", "database": true}`
+- [ ] Create a real admin via `python manage.py createsuperuser` in the Render shell
+
+## Security notes / tradeoffs
+
+- JWT access + refresh tokens are stored in `localStorage` for simplicity.
+  XSS risk exists; moving the refresh token to an httpOnly cookie is a
+  documented hardening pass (see `frontend/src/api/client.ts`).
+- `SECURE_CONTENT_TYPE_NOSNIFF` is disabled because the legacy HTML site
+  streams video; revisit when video moves fully to object storage/HLS.
+
+## Known limitations (honest list)
+
+- **Video streaming** — plain `<video src>` progressive download. No HLS/DASH,
+  no adaptive bitrate, no DRM. Upgrade path: object storage (S3/Cloudinary
+  video) + `hls.js`.
+- `/movies` catalog page is still a styled placeholder (Home/Search/Genres
+  cover browsing); `/settings` and `/premium` are placeholders.
+- No password reset flow yet (email backend exists; the UI doesn't).
+- Thumbnails double as hero backdrops; dedicated backdrop art would look better.
+- Search is DRF `SearchFilter` (title/description contains) — fine at small
+  scale, Postgres full-text search would scale better.
