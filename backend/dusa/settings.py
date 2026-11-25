@@ -26,7 +26,7 @@ DEBUG = os.getenv("DEBUG", "False") == "True"
 # HOST & PROXY (THIS FIXES 400 ERROR)
 # ==================================================
 ALLOWED_HOSTS = [
-    "dusafilms.onrender.com",
+    "dusafilms-l94p.onrender.com",
     ".onrender.com",
     "localhost",
     "127.0.0.1",
@@ -37,7 +37,7 @@ ALLOWED_HOSTS = [
 USE_X_FORWARDED_HOST = True
 
 CSRF_TRUSTED_ORIGINS = [
-    "https://dusafilms.onrender.com",
+    "https://dusafilms-l94p.onrender.com",
 ]
 
 # Local development: allow form POSTs over plain http (no effect in production)
