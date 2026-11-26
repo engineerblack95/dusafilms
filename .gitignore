@@ -16,6 +16,9 @@ venv/
 # Django
 db.sqlite3
 media/
+# Exception: Django uploads are ignored, but the SPA player UI lives here.
+!frontend/src/components/media/
+!frontend/src/components/media/PlayerControls.tsx
 staticfiles/
 
 # Node / React frontend

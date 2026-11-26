@@ -1,10 +1,10 @@
+import { lazy, Suspense } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import PublicLayout from '@/layouts/PublicLayout'
 import { Toaster } from '@/components/ui'
 import { ProtectedRoute } from '@/components/ProtectedRoute'
 import Home from '@/pages/Home'
 import MovieDetailPage from '@/pages/MovieDetailPage'
-import WatchPage from '@/pages/WatchPage'
 import SearchPage from '@/pages/SearchPage'
 import GenresPage, { GenreDetailPage } from '@/pages/GenresPage'
 import WatchlistPage from '@/pages/WatchlistPage'
@@ -15,6 +15,9 @@ import RegisterPage from '@/pages/RegisterPage'
 import NotFound from '@/pages/NotFound'
 import { MoviesPage, SettingsPage, PremiumPage } from '@/pages/Placeholders'
 
+// hls.js is heavy; keep it out of the initial bundle until /watch is opened.
+const WatchPage = lazy(() => import('@/pages/WatchPage'))
+
 export default function App() {
   return (
     <>
@@ -22,7 +25,20 @@ export default function App() {
         <Route element={<PublicLayout />}>
           <Route path="/" element={<Home />} />
           <Route path="/movies/:slug" element={<MovieDetailPage />} />
-          <Route path="/watch/:slug" element={<WatchPage />} />
+          <Route
+            path="/watch/:slug"
+            element={
+              <Suspense
+                fallback={
+                  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black text-muted-white">
+                    Loading player…
+                  </div>
+                }
+              >
+                <WatchPage />
+              </Suspense>
+            }
+          />
           <Route path="/search" element={<SearchPage />} />
           <Route path="/genres" element={<GenresPage />} />
           <Route path="/genres/:slug" element={<GenreDetailPage />} />

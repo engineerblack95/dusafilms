@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="96" viewBox="0 0 320 96" role="img" aria-label="DusaFilms">
+  <g fill="none" fill-rule="evenodd">
+    <rect x="4" y="4" width="88" height="88" rx="18" stroke="#D4AF37" stroke-width="4" />
+    <text x="48" y="64" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="44" font-weight="700" fill="#D4AF37">DF</text>
+    <text x="108" y="46" font-family="Arial, Helvetica, sans-serif" font-size="26" font-weight="700" letter-spacing="2" fill="#F5F5F5">DUSA</text>
+    <text x="108" y="76" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="600" letter-spacing="6" fill="#D4AF37">FILMS</text>
+  </g>
+</svg>

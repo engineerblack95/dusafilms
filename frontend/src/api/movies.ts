@@ -1,3 +1,4 @@
+import axios from 'axios'
 import { api } from './client'
 import type {
   Movie, Paginated, Category, TeamMember, Announcement, ContinueWatchingEntry,
@@ -62,6 +63,48 @@ export interface SubscriptionResponse {
   detail: string
   subscribed: boolean
   followers_count: number
+}
+
+export interface StreamSubtitle {
+  src: string
+  label: string
+  srclang: string
+  default?: boolean
+}
+
+export interface StreamInfo {
+  /** Watermarked HLS derivative, or null when the movie has no Cloudinary master. */
+  hls_url: string | null
+  /** External archive-style fallback (never a Cloudinary master). */
+  video_url: string | null
+  watermark_transform: string
+  subtitles: StreamSubtitle[]
+  duration_seconds: number
+  resume_position: number
+  progress_percent: number
+}
+
+/** GET /movies/{slug}/stream/ — JWT required. */
+export async function fetchStream(slug: string): Promise<StreamInfo> {
+  const { data } = await api.get(`/movies/${slug}/stream/`)
+  return data
+}
+
+/**
+ * Persist playback progress. The backend exposes PATCH on the collection
+ * (Phase 2); fall back to the original POST if a stale deployment answers 405.
+ */
+export async function saveWatchProgress(slug: string, progressPercent: number): Promise<void> {
+  const payload = { movie_slug: slug, progress_percent: progressPercent }
+  try {
+    await api.patch('/progress/', payload)
+  } catch (error) {
+    if (axios.isAxiosError(error) && error.response?.status === 405) {
+      await api.post('/progress/', payload)
+      return
+    }
+    throw error
+  }
 }
 
 /** POST /categories/{slug}/subscribe/ — JWT required. */

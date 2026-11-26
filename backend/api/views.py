@@ -1,5 +1,10 @@
 from django.contrib.auth import get_user_model
 from datetime import timedelta
+import logging
+
+import cloudinary
+import cloudinary.uploader
+from django.conf import settings
 from django.contrib.postgres.search import SearchVector, SearchQuery, SearchRank
 from django.db.models import Avg, Count, F, Q
 from django.utils import timezone
@@ -27,6 +32,23 @@ from .serializers import (
 )
 
 User = get_user_model()
+logger = logging.getLogger(__name__)
+
+
+def with_watermark(url: str | None) -> str | None:
+    """Inject the configured watermark transform into a Cloudinary URL.
+
+    The raw master URL is never returned to clients; this helper only decorates
+    an existing derivative (HLS/MP4) with the DusaFilms overlay.
+    """
+    if not url:
+        return None
+    transform = getattr(settings, 'WATERMARK_TRANSFORM', '')
+    if not transform or f'/{transform}/' in url:
+        return url
+    if '/upload/' in url:
+        return url.replace('/upload/', f'/upload/{transform}/', 1)
+    return url
 
 
 # -----------------------------
@@ -229,6 +251,72 @@ class MovieViewSet(viewsets.ReadOnlyModelViewSet):
         movie.refresh_from_db(fields=['view_count'])
         return Response({'view_count': movie.view_count})
 
+    # -------------------------
+    # Phase 2: HLS streaming
+    # -------------------------
+
+    def _generate_hls(self, movie: Movie) -> str | None:
+        """Create an HLS derivative for an uploaded Cloudinary master.
+
+        Called only when `hls_url` is empty. Failures are logged and never
+        break playback: callers fall back to an external `video_url` if set.
+        """
+        public_id = getattr(movie.cloudinary_video, 'public_id', None)
+        if not public_id:
+            return None
+        try:
+            result = cloudinary.uploader.explicit(
+                public_id,
+                resource_type='video',
+                type='upload',
+                eager=[{'streaming_profile': 'hd', 'format': 'm3u8'}],
+                eager_async=False,
+            )
+        except Exception:
+            logger.exception('Cloudinary HLS generation failed for %s', movie.slug)
+            return None
+
+        eager = (result or {}).get('eager') or []
+        url = eager[0].get('secure_url') if eager else None
+        if url:
+            movie.hls_url = url
+            movie.save(update_fields=['hls_url'])
+        return url
+
+    @action(detail=True, methods=['get'], permission_classes=[IsAuthenticated])
+    def stream(self, request, slug=None):
+        """GET /api/v1/movies/<slug>/stream/ — watermarked playback info.
+
+        Never returns the Cloudinary master URL. If the movie has an uploaded
+        Cloudinary video but no HLS URL yet, an HLS derivative is generated
+        synchronously (Render free tier has no workers).
+        """
+        movie = self.get_object()
+
+        hls_url = movie.hls_url
+        if not hls_url and movie.cloudinary_video:
+            hls_url = self._generate_hls(movie)
+        hls_url = with_watermark(hls_url)
+
+        progress = WatchProgress.objects.filter(
+            user=request.user, movie=movie,
+        ).first()
+        percent = float(progress.progress_percent) if progress else 0.0
+        resume_position = 0.0
+        if progress and movie.duration_seconds:
+            resume_position = round(movie.duration_seconds * percent / 100.0, 2)
+
+        return Response({
+            'hls_url': hls_url,
+            # External archive-style fallback; never a Cloudinary master.
+            'video_url': movie.video_url or None,
+            'watermark_transform': getattr(settings, 'WATERMARK_TRANSFORM', ''),
+            'subtitles': [],
+            'duration_seconds': movie.duration_seconds,
+            'resume_position': resume_position,
+            'progress_percent': percent,
+        })
+
     @action(detail=True, methods=['get'])
     def related(self, request, slug=None):
         """More like this - GET /api/v1/movies/<slug>/related/"""
@@ -328,7 +416,14 @@ class RatingViewSet(viewsets.ModelViewSet):
 
 
 class WatchProgressViewSet(viewsets.ModelViewSet):
-    """POST /api/v1/progress/ with {movie_slug, progress_percent} - upsert, enables Continue Watching."""
+    """Progress upserts for Continue Watching.
+
+    Supported:
+      POST   /api/v1/progress/            {movie_slug, progress_percent}
+      PATCH  /api/v1/progress/            {movie_slug, progress_percent}
+      PATCH  /api/v1/progress/{id}/       {movie_slug, progress_percent}
+    All authenticated; one row per (user, movie).
+    """
     serializer_class = WatchProgressSerializer
     permission_classes = [IsAuthenticated]
 
@@ -336,7 +431,7 @@ class WatchProgressViewSet(viewsets.ModelViewSet):
         return WatchProgress.objects.filter(user=self.request.user) \
             .select_related('movie__category').order_by('-last_watched')
 
-    def create(self, request, *args, **kwargs):
+    def _upsert_progress(self, request):
         movie_slug = request.data.get('movie_slug')
         percent = request.data.get('progress_percent')
         if not movie_slug or percent is None:
@@ -346,13 +441,36 @@ class WatchProgressViewSet(viewsets.ModelViewSet):
             movie = Movie.objects.get(slug=movie_slug)
         except Movie.DoesNotExist:
             return Response({'detail': 'Movie not found.'}, status=status.HTTP_404_NOT_FOUND)
-        WatchProgress.objects.update_or_create(
+        try:
+            percent_value = max(0.0, min(100.0, float(percent)))
+        except (TypeError, ValueError):
+            return Response({'detail': 'progress_percent must be a number.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        obj, created = WatchProgress.objects.update_or_create(
             user=request.user, movie=movie,
-            defaults={'progress_percent': float(percent)},
+            defaults={'progress_percent': percent_value},
         )
         # Also record as watched (used by history)
         WatchedMovie.objects.get_or_create(user=request.user, movie=movie)
-        return Response({'detail': 'Progress saved.'}, status=status.HTTP_201_CREATED)
+        return Response(
+            {
+                'detail': 'Progress saved.',
+                'progress_percent': obj.progress_percent,
+                'created': created,
+            },
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
+
+    def create(self, request, *args, **kwargs):
+        return self._upsert_progress(request)
+
+    def upsert_progress(self, request, *args, **kwargs):
+        """PATCH /api/v1/progress/ (mapped explicitly in api/urls.py)."""
+        return self._upsert_progress(request)
+
+    def partial_update(self, request, *args, **kwargs):
+        """PATCH /api/v1/progress/{id}/ — same upsert semantics."""
+        return self._upsert_progress(request)
 
 
 # -----------------------------

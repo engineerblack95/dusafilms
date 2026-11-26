@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   fetchMovie, fetchMovieRow, fetchMovies, fetchCategories,
-  fetchContinueWatching, fetchSimilar, searchMovies,
+  fetchContinueWatching, fetchSimilar, searchMovies, fetchStream,
   subscribeCategory, unsubscribeCategory, trackMovieView,
 } from '@/api/movies'
 import { useAuthStore } from '@/store/authStore'
@@ -55,6 +55,17 @@ export function useSimilar(slug: string | undefined) {
     queryFn: () => fetchSimilar(slug as string),
     enabled: !!slug,
     staleTime: ROW_STALE,
+  })
+}
+
+/** Watermarked playback info; only fetched for signed-in users. */
+export function useStream(slug: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: ['movie-stream', slug],
+    queryFn: () => fetchStream(slug as string),
+    enabled: !!slug && enabled,
+    staleTime: 0,
+    retry: 1,
   })
 }
 
