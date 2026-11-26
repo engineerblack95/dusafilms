@@ -33,7 +33,8 @@ from .serializers import (
     WatchProgressSerializer, ContinueWatchingSerializer,
     WatchedMovieSerializer, AnnouncementSerializer,
     TeamMemberSerializer, ContactMessageSerializer,
-    UserSerializer, RegisterSerializer,
+    UserSerializer, UserSettingsSerializer, PasswordChangeSerializer,
+    RegisterSerializer,
 )
 
 User = get_user_model()
@@ -657,3 +658,30 @@ class MeView(generics.RetrieveAPIView):
 
     def get_object(self):
         return self.request.user
+
+
+class MeSettingsView(generics.UpdateAPIView):
+    """PATCH /api/v1/auth/settings/ - update your own profile fields.
+
+    Separate from GET /auth/me/ so the existing response shape (including
+    is_staff) stays untouched for every current client.
+    """
+    serializer_class = UserSettingsSerializer
+    permission_classes = [IsAuthenticated]
+    http_method_names = ['patch', 'options']
+
+    def get_object(self):
+        return self.request.user
+
+
+class ChangePasswordView(generics.GenericAPIView):
+    """POST /api/v1/auth/password/ - change your own password."""
+    serializer_class = PasswordChangeSerializer
+    permission_classes = [IsAuthenticated]
+    http_method_names = ['post', 'options']
+
+    def post(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response({'detail': 'Password changed.'})

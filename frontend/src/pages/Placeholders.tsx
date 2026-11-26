@@ -1,6 +1,6 @@
 /**
- * Remaining placeholders keep the sidebar nav functional so no route
- * 404s. Login/Register/Profile/Continue Watching are real since Phase 7.
+ * The remaining placeholder keeps the sidebar nav functional so no route
+ * 404s. Login/Register/Profile/Continue Watching/Settings are real pages.
  */
 export function ComingSoon({ page, note }: { page: string; note?: string }) {
   return (
@@ -13,5 +13,4 @@ export function ComingSoon({ page, note }: { page: string; note?: string }) {
   )
 }
 
-export const SettingsPage = () => <ComingSoon page="Settings" note="Account settings are planned." />
 export const PremiumPage = () => <ComingSoon page="Premium" note="Planned subscription feature." />

@@ -1,3 +1,5 @@
+import re
+
 from rest_framework import serializers
 from django.contrib.auth.models import User
 from movies.models import (
@@ -269,6 +271,69 @@ class UserSerializer(serializers.ModelSerializer):
             return obj.profile.profile_photo.url
         except Exception:
             return None
+
+
+class UserSettingsSerializer(serializers.ModelSerializer):
+    """Phase 5: safe, self-service profile update (never exposes is_staff)."""
+    avatar_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = User
+        fields = ['id', 'username', 'email', 'first_name', 'last_name', 'avatar_url']
+        read_only_fields = ['id', 'avatar_url']
+        extra_kwargs = {
+            'email': {'required': False, 'allow_blank': True},
+            'first_name': {'required': False, 'allow_blank': True},
+            'last_name': {'required': False, 'allow_blank': True},
+        }
+
+    def validate_username(self, value):
+        value = value.strip().lower()
+        if not re.fullmatch(r'[a-zA-Z0-9_.-]{3,30}', value):
+            raise serializers.ValidationError(
+                'Use 3–30 letters, numbers, dots, dashes or underscores.'
+            )
+        if User.objects.filter(username__iexact=value).exclude(pk=self.instance.pk).exists():
+            raise serializers.ValidationError('Username already taken.')
+        return value
+
+    def validate_email(self, value):
+        value = (value or '').strip()
+        if value and User.objects.filter(email__iexact=value).exclude(pk=self.instance.pk).exists():
+            raise serializers.ValidationError('Email already registered.')
+        return value
+
+    def get_avatar_url(self, obj):
+        try:
+            return obj.profile.profile_photo.url
+        except Exception:
+            return None
+
+
+class PasswordChangeSerializer(serializers.Serializer):
+    """Phase 5: authenticated password change with current-password check."""
+    current_password = serializers.CharField(write_only=True)
+    new_password = serializers.CharField(write_only=True, min_length=8)
+    new_password2 = serializers.CharField(write_only=True)
+
+    def validate_current_password(self, value):
+        user = self.context['request'].user
+        if not user.check_password(value):
+            raise serializers.ValidationError('Current password is incorrect.')
+        return value
+
+    def validate(self, attrs):
+        if attrs['new_password'] != attrs['new_password2']:
+            raise serializers.ValidationError({
+                'new_password2': 'Passwords do not match.',
+            })
+        return attrs
+
+    def save(self):
+        user = self.context['request'].user
+        user.set_password(self.validated_data['new_password'])
+        user.save(update_fields=['password'])
+        return user
 
 
 class RegisterSerializer(serializers.ModelSerializer):

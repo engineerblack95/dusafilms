@@ -1,5 +1,5 @@
 import { api, tokenStorage } from './client'
-import type { User } from '@/types'
+import type { PasswordChangePayload, User, UserSettingsPayload } from '@/types'
 
 /**
  * Auth endpoints (JWT, SimpleJWT on the backend):
@@ -16,6 +16,17 @@ export interface TokenResponse {
 export async function fetchMe(): Promise<User> {
   const { data } = await api.get<User>('/auth/me/')
   return data
+}
+
+/** Phase 5: PATCH /auth/settings/ — returns the fresh, safe user shape. */
+export async function updateSettings(payload: UserSettingsPayload): Promise<User> {
+  const { data } = await api.patch<User>('/auth/settings/', payload)
+  return data
+}
+
+/** Phase 5: POST /auth/password/ — current password is verified server-side. */
+export async function changePassword(payload: PasswordChangePayload): Promise<void> {
+  await api.post('/auth/password/', payload)
 }
 
 /** Exchange credentials for tokens, then hydrate the user object. */

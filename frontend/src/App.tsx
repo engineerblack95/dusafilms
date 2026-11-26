@@ -14,7 +14,8 @@ import LoginPage from '@/pages/LoginPage'
 import RegisterPage from '@/pages/RegisterPage'
 import NotFound from '@/pages/NotFound'
 import MoviesPage from '@/pages/MoviesPage'
-import { SettingsPage, PremiumPage } from '@/pages/Placeholders'
+import SettingsPage from '@/pages/SettingsPage'
+import { PremiumPage } from '@/pages/Placeholders'
 
 // hls.js is heavy; keep it out of the initial bundle until /watch is opened.
 const WatchPage = lazy(() => import('@/pages/WatchPage'))
@@ -68,12 +69,19 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+          <Route
+            path="/settings"
+            element={
+              <ProtectedRoute>
+                <SettingsPage />
+              </ProtectedRoute>
+            }
+          />
           {/* Public */}
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
-          {/* Remaining placeholders */}
+          {/* Remaining placeholder */}
           <Route path="/movies" element={<MoviesPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
           <Route path="/premium" element={<PremiumPage />} />
           <Route path="*" element={<NotFound />} />
         </Route>

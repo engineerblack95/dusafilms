@@ -116,6 +116,21 @@ export interface User {
   avatar_url: string | null
 }
 
+/** Phase 5: PATCH /auth/settings/ accepts only these editable fields. */
+export interface UserSettingsPayload {
+  username?: string
+  email?: string
+  first_name?: string
+  last_name?: string
+}
+
+/** Phase 5: POST /auth/password/ payload. */
+export interface PasswordChangePayload {
+  current_password: string
+  new_password: string
+  new_password2: string
+}
+
 export interface WatchLaterEntry {
   id: number
   movie: Movie

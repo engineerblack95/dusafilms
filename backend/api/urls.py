@@ -19,6 +19,10 @@ auth_urls = [
     path('token/', TokenObtainPairView.as_view(), name='auth-token'),
     path('token/refresh/', TokenRefreshView.as_view(), name='auth-token-refresh'),
     path('me/', views.MeView.as_view(), name='auth-me'),
+    # Phase 5: additive self-service settings routes. Separate paths keep the
+    # existing GET /me/ response and method set unchanged.
+    path('settings/', views.MeSettingsView.as_view(), name='auth-settings'),
+    path('password/', views.ChangePasswordView.as_view(), name='auth-password'),
 ]
 
 urlpatterns = [
