@@ -73,7 +73,8 @@ used by Render uptime monitoring.
 | `auth/register/` · `auth/token/` · `auth/token/refresh/` · `auth/me/` | POST/GET | public · JWT |
 | `watch-later/` | GET/POST toggle | JWT |
 | `ratings/` | GET/POST upsert | JWT |
-| `progress/` | GET/POST upsert | JWT |
+| `progress/` | GET/POST/PATCH upsert | JWT |
+| `movies/{slug}/stream/` · `movies/{slug}/download/` | GET | JWT |
 | `announcements/`, `team/`, `contact/` | GET · POST | public |
 
 Rate limits: anonymous 30 req/min, authenticated 120 req/min
@@ -113,9 +114,8 @@ Rate limits: anonymous 30 req/min, authenticated 120 req/min
 
 ## Known limitations (honest list)
 
-- **Video streaming** — plain `<video src>` progressive download. No HLS/DASH,
-  no adaptive bitrate, no DRM. Upgrade path: object storage (S3/Cloudinary
-  video) + `hls.js`.
+- **Playback** — HLS and signed downloads are served from Cloudinary with a
+  baked watermark. DRM and per-title encryption are still absent.
 - `/movies` catalog page is still a styled placeholder (Home/Search/Genres
   cover browsing); `/settings` and `/premium` are placeholders.
 - No password reset flow yet (email backend exists; the UI doesn't).

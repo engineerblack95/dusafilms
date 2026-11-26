@@ -276,10 +276,16 @@ elif os.getenv('CLOUDINARY_URL'):
 
 # Watermark baked into streamed/downloaded derivatives.
 # public_id of the logo asset on Cloudinary: dusafilms/watermark
-WATERMARK_TRANSFORM = os.getenv(
-    'WATERMARK_TRANSFORM',
-    'l_dusafilms:watermark,g_south_east,x_40,y_40,o_40,w_180',
-)
+_DEFAULT_WATERMARK_TRANSFORM = 'l_dusafilms:watermark,g_south_east,x_40,y_40,o_40,w_180'
+WATERMARK_TRANSFORM = os.getenv('WATERMARK_TRANSFORM', _DEFAULT_WATERMARK_TRANSFORM) \
+    or _DEFAULT_WATERMARK_TRANSFORM
+
+# Phase 3: life of the signed download URL's Cloudinary auth token (seconds).
+# When the API secret cannot be used as a token key, signed URLs have no token.
+try:
+    DOWNLOAD_URL_TTL_SECONDS = int(os.getenv('DOWNLOAD_URL_TTL_SECONDS', '300'))
+except ValueError:
+    DOWNLOAD_URL_TTL_SECONDS = 300
 
 # Absolute URL of the SPA (used by emails / deep links in later phases).
 FRONTEND_URL = os.getenv('FRONTEND_URL', 'http://localhost:5173')

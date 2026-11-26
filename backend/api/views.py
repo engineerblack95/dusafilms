@@ -1,13 +1,18 @@
 from django.contrib.auth import get_user_model
 from datetime import timedelta
 import logging
+import posixpath
+import re
+from urllib.parse import urlparse
 
 import cloudinary
 import cloudinary.uploader
+import cloudinary.utils
 from django.conf import settings
 from django.contrib.postgres.search import SearchVector, SearchQuery, SearchRank
 from django.db.models import Avg, Count, F, Q
 from django.utils import timezone
+from django.utils.text import slugify
 from rest_framework import viewsets, generics, status, filters
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny, IsAuthenticated, IsAuthenticatedOrReadOnly
@@ -48,6 +53,90 @@ def with_watermark(url: str | None) -> str | None:
         return url
     if '/upload/' in url:
         return url.replace('/upload/', f'/upload/{transform}/', 1)
+    return url
+
+
+def _cloudinary_public_id(movie: Movie) -> str | None:
+    """Resolve a Cloudinary public id without ever trusting a stored URL.
+
+    Uploaded masters carry a public id. Older rows may only have a generated
+    HLS derivative, so recover the id from its versioned Cloudinary path.
+    """
+    public_id = getattr(movie.cloudinary_video, 'public_id', None)
+    if public_id:
+        return str(public_id)
+
+    hls_url = movie.hls_url or ''
+    if 'cloudinary.com/' not in hls_url:
+        return None
+    match = re.search(r'/v\d+/(.+)$', urlparse(hls_url).path)
+    if not match:
+        return None
+    return posixpath.splitext(match.group(1))[0]
+
+
+def _download_filename(movie: Movie) -> str:
+    base = slugify(movie.title) or slugify(movie.slug) or 'dusafilms-download'
+    return f'{base}.mp4'
+
+
+def _cloudinary_setting(name: str):
+    """Prefer explicit Django settings, then Cloudinary's own config."""
+    storage = getattr(settings, 'CLOUDINARY_STORAGE', {}) or {}
+    return storage.get(name.upper()) or getattr(cloudinary.config(), name, None)
+
+
+def _auth_token_key(api_secret):
+    """Cloudinary auth tokens require a hex key; other secrets still get signed URLs."""
+    if not api_secret:
+        return None
+    try:
+        bytes.fromhex(api_secret)
+    except (TypeError, ValueError):
+        return None
+    return api_secret
+
+
+def _download_ttl_seconds() -> int:
+    return int(getattr(settings, 'DOWNLOAD_URL_TTL_SECONDS', 300) or 0)
+
+
+def _signed_download_url(public_id: str, filename: str) -> str:
+    """Build a signed, watermarked Cloudinary download URL.
+
+    The master URL is never returned: the signature covers the watermark and
+    attachment transformation. A Cloudinary auth token is added when the API
+    secret can be used as a token key; otherwise the signed URL still works.
+    """
+    api_secret = _cloudinary_setting('api_secret')
+    cloud_name = _cloudinary_setting('cloud_name')
+
+    parts = [
+        getattr(settings, 'WATERMARK_TRANSFORM', ''),
+        f'fl_attachment:{filename}',
+    ]
+    options = {
+        'resource_type': 'video',
+        'type': 'upload',
+        'secure': True,
+        'sign_url': True,
+        'format': 'mp4',
+        'raw_transformation': '/'.join(p for p in parts if p),
+    }
+    if cloud_name:
+        options['cloud_name'] = cloud_name
+    if api_secret:
+        options['api_secret'] = api_secret
+
+    ttl = _download_ttl_seconds()
+    token_key = _auth_token_key(api_secret)
+    if token_key and ttl > 0:
+        options['auth_token'] = {
+            'expiration': int(timezone.now().timestamp()) + ttl,
+            'key': token_key,
+        }
+
+    url, _ = cloudinary.utils.cloudinary_url(public_id, **options)
     return url
 
 
@@ -315,6 +404,44 @@ class MovieViewSet(viewsets.ReadOnlyModelViewSet):
             'duration_seconds': movie.duration_seconds,
             'resume_position': resume_position,
             'progress_percent': percent,
+        })
+
+    # -------------------------
+    # Phase 3: signed downloads
+    # -------------------------
+
+    @action(detail=True, methods=['get'], permission_classes=[IsAuthenticated])
+    def download(self, request, slug=None):
+        """GET /api/v1/movies/<slug>/download/ — signed watermarked download.
+
+        Never falls back to the legacy `download_link`: that field may point at
+        an unwatermarked master and is kept only for API compatibility.
+        """
+        movie = self.get_object()
+        public_id = _cloudinary_public_id(movie)
+        if not public_id:
+            return Response(
+                {'detail': 'No watermarked download is available for this movie.'},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        filename = _download_filename(movie)
+        try:
+            download_url = _signed_download_url(public_id, filename)
+        except Exception:
+            logger.exception('Cloudinary signed download failed for %s', movie.slug)
+            return Response(
+                {'detail': 'Download is temporarily unavailable.'},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+
+        ttl = _download_ttl_seconds()
+        expires_in = ttl if ttl > 0 and _auth_token_key(_cloudinary_setting('api_secret')) else 0
+        return Response({
+            'download_url': download_url,
+            'filename': filename,
+            'expires_in': expires_in,
+            'watermark_transform': getattr(settings, 'WATERMARK_TRANSFORM', ''),
         })
 
     @action(detail=True, methods=['get'])

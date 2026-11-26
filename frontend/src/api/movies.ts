@@ -90,6 +90,20 @@ export async function fetchStream(slug: string): Promise<StreamInfo> {
   return data
 }
 
+export interface DownloadInfo {
+  /** Signed Cloudinary URL (expiring when supported) with the watermark baked in. */
+  download_url: string
+  filename: string
+  expires_in: number
+  watermark_transform: string
+}
+
+/** GET /movies/{slug}/download/ — JWT required. */
+export async function fetchDownload(slug: string): Promise<DownloadInfo> {
+  const { data } = await api.get(`/movies/${slug}/download/`)
+  return data
+}
+
 /**
  * Persist playback progress. The backend exposes PATCH on the collection
  * (Phase 2); fall back to the original POST if a stale deployment answers 405.

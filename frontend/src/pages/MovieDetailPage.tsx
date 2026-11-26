@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Play, Bookmark, Star, ArrowLeft, Send, Bell, BellOff } from 'lucide-react'
+import { Play, Bookmark, Star, ArrowLeft, Send, Bell, BellOff, Download } from 'lucide-react'
 import {
   Button, Badge, MovieRow, DetailHeroSkeleton, Avatar, Textarea, Input, Label, toast,
 } from '@/components/ui'
 import { api } from '@/api/client'
+import { fetchDownload } from '@/api/movies'
 import { useAuthStore } from '@/store/authStore'
 import { useMovie, useSimilar, useSubscribeCategory, useUnsubscribeCategory } from '@/hooks/useMovies'
 import { formatRating, formatTimeAgo } from '@/lib/utils'
@@ -98,15 +99,13 @@ export default function MovieDetailPage() {
               <Play className="h-5 w-5 fill-white" aria-hidden /> Play now
             </Button>
             <WatchlistButton slug={movie.slug} title={movie.title} />
-            {movie.download_link && (
-              <Button
-                size="lg"
-                variant="ghost"
-                onClick={() => window.open(movie.download_link ?? '', '_blank')}
-              >
-                Download
-              </Button>
-            )}
+            <DownloadButton
+              slug={movie.slug}
+              title={movie.title}
+              available={Boolean(
+                movie.download_available ?? (movie.cloudinary_ready || movie.hls_url),
+              )}
+            />
           </div>
         </div>
       </section>
@@ -154,6 +153,63 @@ function WatchlistButton({ slug, title }: { slug: string; title: string }) {
     <Button size="lg" variant="secondary" onClick={() => toggle.mutate()} disabled={toggle.isPending}>
       <Bookmark className={inList ? 'h-5 w-5 fill-brand-red text-brand-red' : 'h-5 w-5'} aria-hidden />
       {inList ? 'In Watchlist' : 'Add to Watchlist'}
+      <span className="sr-only">{title}</span>
+    </Button>
+  )
+}
+
+/** Requests a signed URL instead of opening the legacy link. */
+function DownloadButton({
+  slug, title, available,
+}: {
+  slug: string
+  title: string
+  available: boolean
+}) {
+  const navigate = useNavigate()
+  const { isAuthenticated } = useAuthStore()
+
+  const download = useMutation({
+    mutationFn: () => fetchDownload(slug),
+    onSuccess: (info) => {
+      const link = document.createElement('a')
+      link.href = info.download_url
+      link.download = info.filename
+      link.rel = 'noopener'
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      toast.success('Download ready.')
+    },
+    onError: (error: unknown) => {
+      const apiStatus = (error as { response?: { status?: number } }).response?.status
+      if (apiStatus === 401 || apiStatus === 403) {
+        toast.info('Sign in to download movies.')
+        navigate('/login')
+        return
+      }
+      toast.error('Download is not available right now.')
+    },
+  })
+
+  if (!available) return null
+
+  return (
+    <Button
+      size="lg"
+      variant="ghost"
+      onClick={() => {
+        if (!isAuthenticated) {
+          toast.info('Sign in to download movies.')
+          navigate('/login')
+          return
+        }
+        download.mutate()
+      }}
+      disabled={download.isPending}
+    >
+      <Download className="h-5 w-5" aria-hidden />
+      {download.isPending ? 'Preparing…' : 'Download'}
       <span className="sr-only">{title}</span>
     </Button>
   )

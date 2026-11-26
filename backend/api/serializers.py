@@ -90,7 +90,11 @@ class MovieListSerializer(serializers.ModelSerializer):
 
 class MovieDetailSerializer(MovieListSerializer):
     """Full serializer for the movie detail page."""
+    # Legacy field kept for API compatibility; the UI must use the signed
+    # download endpoint instead.
     download_link = serializers.URLField(read_only=True)
+    download_endpoint = serializers.SerializerMethodField()
+    download_available = serializers.SerializerMethodField()
     related = serializers.SerializerMethodField()
     related_movies = serializers.SerializerMethodField()
     genres = CategorySerializer(many=True, read_only=True)  # full nested in detail
@@ -98,9 +102,16 @@ class MovieDetailSerializer(MovieListSerializer):
 
     class Meta(MovieListSerializer.Meta):
         fields = MovieListSerializer.Meta.fields + [
-            'download_link', 'related', 'related_movies',
+            'download_link', 'download_endpoint', 'download_available',
+            'related', 'related_movies',
             'hls_url', 'trailer_url', 'cast',
         ]
+
+    def get_download_endpoint(self, obj):
+        return f'/api/v1/movies/{obj.slug}/download/'
+
+    def get_download_available(self, obj):
+        return bool(obj.cloudinary_video) or 'cloudinary.com/' in (obj.hls_url or '')
 
     def get_related(self, obj):
         return MovieListSerializer(obj.related_movies, many=True).data

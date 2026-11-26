@@ -47,7 +47,11 @@ export interface Movie {
   categories?: string[]
   cloudinary_ready?: boolean
   // detail-only fields
+  /** Legacy URL retained by the API; the UI must never open this directly. */
   download_link?: string | null
+  /** /api/v1/movies/{slug}/download/ — signed, watermarked downloads. */
+  download_endpoint?: string | null
+  download_available?: boolean
   hls_url?: string | null
   trailer_url?: string | null
   cast?: CastMember[]
