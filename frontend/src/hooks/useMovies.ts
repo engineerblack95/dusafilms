@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   fetchMovie, fetchMovieRow, fetchMovies, fetchCategories,
   fetchContinueWatching, fetchSimilar, searchMovies, fetchStream,
@@ -25,6 +25,19 @@ export function useMovies(params: Record<string, string | number> = {}) {
   return useQuery({
     queryKey: ['movies', params],
     queryFn: () => fetchMovies(params),
+    staleTime: ROW_STALE,
+  })
+}
+
+/** Phase 4: paged catalog grid. Filters are part of the query key. */
+export function useMovieCatalog(params: Record<string, string | number> = {}) {
+  return useInfiniteQuery({
+    queryKey: ['movie-catalog', params],
+    queryFn: ({ pageParam }) => fetchMovies({ ...params, page: pageParam as number }),
+    initialPageParam: 1,
+    getNextPageParam: (lastPage, pages) => (
+      lastPage.next ? pages.length + 1 : undefined
+    ),
     staleTime: ROW_STALE,
   })
 }

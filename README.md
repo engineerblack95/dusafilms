@@ -77,6 +77,9 @@ used by Render uptime monitoring.
 | `movies/{slug}/stream/` · `movies/{slug}/download/` | GET | JWT |
 | `announcements/`, `team/`, `contact/` | GET · POST | public |
 
+`movies/` supports `search`, `category__slug`, `genres__slug`, `release_year`,
+`language`, `maturity_rating`, `ordering`, and `page` for the catalog grid.
+
 Rate limits: anonymous 30 req/min, authenticated 120 req/min
 (`THROTTLE_ANON_RATE` / `THROTTLE_USER_RATE` env-tunable).
 
@@ -116,8 +119,7 @@ Rate limits: anonymous 30 req/min, authenticated 120 req/min
 
 - **Playback** — HLS and signed downloads are served from Cloudinary with a
   baked watermark. DRM and per-title encryption are still absent.
-- `/movies` catalog page is still a styled placeholder (Home/Search/Genres
-  cover browsing); `/settings` and `/premium` are placeholders.
+- `/settings` and `/premium` are still styled placeholders.
 - No password reset flow yet (email backend exists; the UI doesn't).
 - Thumbnails double as hero backdrops; dedicated backdrop art would look better.
 - Search is DRF `SearchFilter` (title/description contains) — fine at small

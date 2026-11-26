@@ -213,14 +213,22 @@ class CategoryViewSet(viewsets.ReadOnlyModelViewSet):
 class MovieViewSet(viewsets.ReadOnlyModelViewSet):
     """
     Movies: GET /api/v1/movies/
-    Filters: ?search= &category__slug=<slug> &ordering=<upload_time|-title|...>
+    Filters: ?search= &category__slug=&genres__slug=&release_year=&language=
+             &maturity_rating= &ordering=<upload_time|-title|-view_count|...>
     """
     serializer_class = MovieListSerializer
     lookup_field = 'slug'
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
-    filterset_fields = ['category__slug']
+    # Phase 4: additive exact filters used by the catalog grid. The original
+    # category__slug filter is unchanged.
+    filterset_fields = [
+        'category__slug', 'genres__slug', 'release_year',
+        'language', 'maturity_rating',
+    ]
     search_fields = ['title', 'description', 'category__name']
-    ordering_fields = ['upload_time', 'title', 'comments_count']
+    ordering_fields = [
+        'upload_time', 'title', 'comments_count', 'view_count', 'release_year',
+    ]
     ordering = ['-upload_time']
 
     def get_queryset(self):

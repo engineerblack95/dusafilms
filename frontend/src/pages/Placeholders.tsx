@@ -13,6 +13,5 @@ export function ComingSoon({ page, note }: { page: string; note?: string }) {
   )
 }
 
-export const MoviesPage = () => <ComingSoon page="Movies" note="A full catalog grid is planned." />
 export const SettingsPage = () => <ComingSoon page="Settings" note="Account settings are planned." />
 export const PremiumPage = () => <ComingSoon page="Premium" note="Planned subscription feature." />
