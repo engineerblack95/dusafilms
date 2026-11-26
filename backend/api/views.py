@@ -238,7 +238,7 @@ class MovieViewSet(viewsets.ReadOnlyModelViewSet):
         return (
             Movie.objects.filter(is_published=True)
             .select_related('category')
-            .prefetch_related('genres')
+            .prefetch_related('genres', 'cast_credits__person')
         )
 
     def get_serializer_class(self):

@@ -11,12 +11,18 @@ export interface Category {
   followers_count: number
 }
 
-/** Placeholder until a Person model lands; the API returns [] for now. */
+/** Phase 6: a nested cast/crew credit from the movie detail API. */
 export interface CastMember {
+  /** Person primary key (also exposed as `id` for compatibility). */
+  person_id: number
   id: number
+  slug: string
   name: string
-  role?: string
-  photo_url?: string | null
+  /** Display role: the character when present, otherwise the credit role. */
+  role: string
+  character: string
+  order: number
+  photo_url: string | null
 }
 
 export interface Movie {

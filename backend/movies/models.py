@@ -24,6 +24,32 @@ class Category(models.Model):
         return self.followers.count()
 
 
+class Person(models.Model):
+    """Phase 6: a real person record reused across movie cast credits."""
+    name = models.CharField(max_length=150)
+    slug = models.SlugField(blank=True, unique=True)
+    photo = CloudinaryField('image', blank=True, null=True)
+    bio = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['name']
+
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            base = slugify(self.name)[:150] or 'person'
+            slug, counter = base, 1
+            while Person.objects.filter(slug=slug).exclude(pk=self.pk).exists():
+                slug = f"{base}-{counter}"
+                counter += 1
+            self.slug = slug
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.name
+
+
 class Movie(models.Model):
     title = models.CharField(max_length=255)
     description = models.TextField()
@@ -65,6 +91,10 @@ class Movie(models.Model):
     view_count = models.IntegerField(default=0)
     genres = models.ManyToManyField(
         Category, related_name='genre_movies', blank=True,
+    )
+    # Phase 6: real cast/crew credits via an explicit through model.
+    cast = models.ManyToManyField(
+        Person, through='CastCredit', related_name='movies', blank=True,
     )
 
     class Meta:
@@ -124,6 +154,32 @@ class Movie(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class CastCredit(models.Model):
+    """Phase 6: one person's credited role on one movie."""
+    movie = models.ForeignKey(
+        Movie, on_delete=models.CASCADE, related_name='cast_credits',
+    )
+    person = models.ForeignKey(
+        Person, on_delete=models.CASCADE, related_name='credits',
+    )
+    role = models.CharField(max_length=100, blank=True, default='Actor')
+    character = models.CharField(max_length=150, blank=True, default='')
+    order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ['order', 'id']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['movie', 'person', 'role'],
+                name='unique_movie_person_role',
+            ),
+        ]
+
+    def __str__(self):
+        label = self.character or self.role
+        return f"{self.person.name} — {label} in {self.movie.title}"
 
 
 class Comment(models.Model):

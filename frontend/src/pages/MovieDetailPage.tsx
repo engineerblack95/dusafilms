@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Play, Bookmark, Star, ArrowLeft, Send, Bell, BellOff, Download } from 'lucide-react'
+import { Play, Bookmark, Star, ArrowLeft, Send, Bell, BellOff, Download, Users } from 'lucide-react'
 import {
   Button, Badge, MovieRow, DetailHeroSkeleton, Avatar, Textarea, Input, Label, toast,
 } from '@/components/ui'
@@ -10,7 +10,7 @@ import { fetchDownload } from '@/api/movies'
 import { useAuthStore } from '@/store/authStore'
 import { useMovie, useSimilar, useSubscribeCategory, useUnsubscribeCategory } from '@/hooks/useMovies'
 import { formatRating, formatTimeAgo } from '@/lib/utils'
-import type { Category, Comment, Paginated } from '@/types'
+import type { CastMember, Category, Comment, Paginated } from '@/types'
 
 export default function MovieDetailPage() {
   const { slug } = useParams<{ slug: string }>()
@@ -110,6 +110,9 @@ export default function MovieDetailPage() {
         </div>
       </section>
 
+      {/* Phase 6: real cast/crew credits from the detail API */}
+      <CastSection cast={movie.cast ?? []} />
+
       {/* More like this — genre-based `similar` endpoint, related fallback */}
       {(() => {
         const more = similar.data && similar.data.length > 0 ? similar.data : (movie.related ?? [])
@@ -121,6 +124,33 @@ export default function MovieDetailPage() {
       {/* Comments */}
       <CommentsSection movieId={movie.id} slug={movie.slug} />
     </div>
+  )
+}
+
+/** Phase 6: horizontally scrollable cast/crew cards; hidden when no credits. */
+function CastSection({ cast }: { cast: CastMember[] }) {
+  if (cast.length === 0) return null
+
+  return (
+    <section aria-label="Cast and crew" className="space-y-4">
+      <h2 className="flex items-center gap-2 text-xl font-bold tracking-tight">
+        <Users className="h-5 w-5 text-brand-red" aria-hidden /> Cast &amp; crew
+      </h2>
+      <ul className="flex gap-4 overflow-x-auto pb-2">
+        {cast.map((member) => (
+          <li
+            key={member.person_id}
+            className="flex w-32 shrink-0 flex-col items-center gap-2 text-center"
+          >
+            <Avatar src={member.photo_url} name={member.name} size="lg" />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-pure-white">{member.name}</p>
+              <p className="text-xs text-hint-white">{member.role}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 

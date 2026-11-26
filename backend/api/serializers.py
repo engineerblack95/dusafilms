@@ -4,7 +4,7 @@ from rest_framework import serializers
 from django.contrib.auth.models import User
 from movies.models import (
     Category, Movie, Comment, Reply, WatchLater, MovieRating,
-    WatchProgress, WatchedMovie, TeamMember,
+    WatchProgress, WatchedMovie, TeamMember, Person, CastCredit,
 )
 from announcements.models import Announcement
 from contact.models import ContactMessage
@@ -90,6 +90,34 @@ class MovieListSerializer(serializers.ModelSerializer):
         return bool(obj.cloudinary_video)
 
 
+class CastCreditSerializer(serializers.ModelSerializer):
+    """Phase 6: stable cast shape (person id/name/role/photo + credit order)."""
+    id = serializers.IntegerField(source='person.id', read_only=True)
+    person_id = serializers.IntegerField(read_only=True)
+    slug = serializers.CharField(source='person.slug', read_only=True)
+    name = serializers.CharField(source='person.name', read_only=True)
+    role = serializers.SerializerMethodField()
+    character = serializers.CharField(read_only=True)
+    order = serializers.IntegerField(read_only=True)
+    photo_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = CastCredit
+        fields = [
+            'id', 'person_id', 'slug', 'name', 'role', 'character',
+            'order', 'photo_url',
+        ]
+
+    def get_role(self, obj):
+        return obj.character or obj.role
+
+    def get_photo_url(self, obj):
+        try:
+            return obj.person.photo.url if obj.person.photo else None
+        except Exception:
+            return None
+
+
 class MovieDetailSerializer(MovieListSerializer):
     """Full serializer for the movie detail page."""
     # Legacy field kept for API compatibility; the UI must use the signed
@@ -123,8 +151,9 @@ class MovieDetailSerializer(MovieListSerializer):
         return self.get_related(obj)
 
     def get_cast(self, obj):
-        # Person model arrives in a later phase; stable empty array now.
-        return []
+        # Use the prefetched `cast_credits__person` relation from the viewset.
+        credits = obj.cast_credits.all()
+        return CastCreditSerializer(credits, many=True).data
 
 
 class ReplySerializer(serializers.ModelSerializer):

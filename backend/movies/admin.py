@@ -5,7 +5,7 @@ from django.utils.html import format_html
 from .models import (
     Category, Movie, Comment, Reply, WatchedMovie, 
     UserCategoryFollow, WatchLater, MovieRating, WatchProgress, 
-    NotificationLog, TeamMember
+    NotificationLog, TeamMember, Person, CastCredit
 )
 
 
@@ -51,6 +51,34 @@ class MovieAdminForm(forms.ModelForm):
         return video_url
 
 
+class CastCreditInline(admin.TabularInline):
+    """Phase 6: edit a movie's cast/crew credits inline (through model)."""
+    model = CastCredit
+    extra = 1
+    autocomplete_fields = ('person',)
+    fields = ('person', 'role', 'character', 'order')
+
+
+@admin.register(Person)
+class PersonAdmin(admin.ModelAdmin):
+    list_display = ('name', 'slug', 'photo_preview')
+    prepopulated_fields = {'slug': ('name',)}
+    search_fields = ('name',)
+    readonly_fields = ('photo_preview',)
+
+    def photo_preview(self, obj):
+        try:
+            if obj.photo:
+                return format_html(
+                    '<img src="{}" style="max-height:120px;border-radius:6px;" alt="photo">',
+                    obj.photo.url,
+                )
+        except Exception:
+            pass
+        return "—"
+    photo_preview.short_description = "Photo preview"
+
+
 @admin.register(Category)
 class CategoryAdmin(admin.ModelAdmin):
     list_display = ("name", "slug", "followers_count")
@@ -66,6 +94,7 @@ class CategoryAdmin(admin.ModelAdmin):
 @admin.register(Movie)
 class MovieAdmin(admin.ModelAdmin):
     form = MovieAdminForm
+    inlines = (CastCreditInline,)
     list_display = (
         "title", "category", "upload_time",
         "is_published", "is_featured", "release_year", "duration_seconds",

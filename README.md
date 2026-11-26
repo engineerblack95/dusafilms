@@ -82,6 +82,11 @@ used by Render uptime monitoring.
 `GET /auth/me/` stays read-only; `/settings` uses `PATCH /auth/settings/`
 and `POST /auth/password/`, both JWT-protected and scoped to the current user.
 
+`GET /api/v1/movies/{slug}/` includes a `cast` array of real person credits
+(`person_id`, `id`, `slug`, `name`, `role`, `character`, `order`, `photo_url`).
+List payloads stay lightweight and omit it. Cast/crew are managed in Django
+Admin through `Person` records and inline credits on each movie.
+
 `movies/` supports `search`, `category__slug`, `genres__slug`, `release_year`,
 `language`, `maturity_rating`, `ordering`, and `page` for the catalog grid.
 
@@ -125,6 +130,7 @@ Rate limits: anonymous 30 req/min, authenticated 120 req/min
 - **Playback** — HLS and signed downloads are served from Cloudinary with a
   baked watermark. DRM and per-title encryption are still absent.
 - `/premium` is still a styled placeholder.
+- Cast/crew are admin-managed and shown on movie details; person profile pages don't exist yet.
 - No password reset flow yet (email backend exists; the UI doesn't).
 - Thumbnails double as hero backdrops; dedicated backdrop art would look better.
 - Search is DRF `SearchFilter` (title/description contains) — fine at small
