@@ -4,7 +4,7 @@ import { ArrowLeft, Maximize, Pause, Play, Volume2, VolumeX } from 'lucide-react
 import { Select, toast } from '@/components/ui'
 import { api } from '@/api/client'
 import { useAuthStore } from '@/store/authStore'
-import { useMovie } from '@/hooks/useMovies'
+import { useMovie, useTrackMovieView } from '@/hooks/useMovies'
 
 const SPEEDS = ['0.5', '1', '1.25', '1.5', '2']
 
@@ -25,6 +25,17 @@ export default function WatchPage() {
   const [speed, setSpeed] = useState('1')
   const [progress, setProgress] = useState(0) // 0–100
   const lastSaved = useRef(0)
+  const trackView = useTrackMovieView()
+  const viewTracked = useRef(false)
+
+  // Count a view once per player session (first actual playback).
+  const onPlayStart = () => {
+    setPlaying(true)
+    if (!viewTracked.current && slug) {
+      viewTracked.current = true
+      trackView.mutate(slug)
+    }
+  }
 
   // Save progress (authenticated users only, every >=10% or 10s)
   const saveProgress = async (percent: number) => {
@@ -115,7 +126,7 @@ export default function WatchPage() {
         src={movie.video_url}
         className="h-full w-full object-contain"
         onClick={togglePlay}
-        onPlay={() => setPlaying(true)}
+        onPlay={onPlayStart}
         onPause={() => setPlaying(false)}
         onTimeUpdate={onTimeUpdate}
         onEnded={() => {

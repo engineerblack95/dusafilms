@@ -1,5 +1,7 @@
 import { api } from './client'
-import type { Movie, Paginated, Category, TeamMember, Announcement } from '@/types'
+import type {
+  Movie, Paginated, Category, TeamMember, Announcement, ContinueWatchingEntry,
+} from '@/types'
 
 /** Typed fetchers used by TanStack Query hooks. */
 
@@ -25,10 +27,52 @@ export async function fetchMovie(slug: string): Promise<Movie> {
 }
 
 export async function fetchMovieRow(
-  row: 'trending' | 'new_releases' | 'top_rated',
+  row: 'trending' | 'new_releases' | 'top_rated' | 'featured',
   params: Record<string, string | number> = {},
 ): Promise<Paginated<Movie>> {
   const { data } = await api.get(`/movies/${row}/`, { params })
+  return data
+}
+
+/** Postgres full-text search — GET /movies/search/?q= */
+export async function searchMovies(q: string): Promise<Paginated<Movie>> {
+  const { data } = await api.get('/movies/search/', { params: { q } })
+  return data
+}
+
+/** GET /movies/{slug}/similar/ — plain array of up to 12 movies. */
+export async function fetchSimilar(slug: string): Promise<Movie[]> {
+  const { data } = await api.get(`/movies/${slug}/similar/`)
+  return unwrapList<Movie>(data)
+}
+
+/** GET /movies/continue-watching/ — JWT required. */
+export async function fetchContinueWatching(): Promise<Paginated<ContinueWatchingEntry>> {
+  const { data } = await api.get('/movies/continue-watching/')
+  return data
+}
+
+/** POST /movies/{slug}/view/ — atomic view counter. */
+export async function trackMovieView(slug: string): Promise<{ view_count: number }> {
+  const { data } = await api.post(`/movies/${slug}/view/`)
+  return data
+}
+
+export interface SubscriptionResponse {
+  detail: string
+  subscribed: boolean
+  followers_count: number
+}
+
+/** POST /categories/{slug}/subscribe/ — JWT required. */
+export async function subscribeCategory(slug: string): Promise<SubscriptionResponse> {
+  const { data } = await api.post(`/categories/${slug}/subscribe/`)
+  return data
+}
+
+/** DELETE /categories/{slug}/unsubscribe/ — JWT required. */
+export async function unsubscribeCategory(slug: string): Promise<SubscriptionResponse> {
+  const { data } = await api.delete(`/categories/${slug}/unsubscribe/`)
   return data
 }
 

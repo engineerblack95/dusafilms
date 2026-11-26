@@ -1,15 +1,24 @@
-import { useQuery } from '@tanstack/react-query'
-import { fetchMovie, fetchMovieRow, fetchMovies, fetchCategories } from '@/api/movies'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  fetchMovie, fetchMovieRow, fetchMovies, fetchCategories,
+  fetchContinueWatching, fetchSimilar, searchMovies,
+  subscribeCategory, unsubscribeCategory, trackMovieView,
+} from '@/api/movies'
+import { useAuthStore } from '@/store/authStore'
 import type { Movie, Paginated } from '@/types'
 
 const ROW_STALE = 2 * 60_000
 
-export function useMovieRow(row: 'trending' | 'new_releases' | 'top_rated') {
+export function useMovieRow(row: 'trending' | 'new_releases' | 'top_rated' | 'featured') {
   return useQuery({
     queryKey: ['movie-row', row],
     queryFn: () => fetchMovieRow(row),
     staleTime: ROW_STALE,
   })
+}
+
+export function useFeatured() {
+  return useMovieRow('featured')
 }
 
 export function useMovies(params: Record<string, string | number> = {}) {
@@ -25,6 +34,65 @@ export function useMovie(slug: string | undefined) {
     queryKey: ['movie', slug],
     queryFn: () => fetchMovie(slug as string),
     enabled: !!slug,
+  })
+}
+
+/** Postgres full-text search (title/description/category). */
+export function useFullTextSearch(q: string) {
+  const term = q.trim()
+  return useQuery({
+    queryKey: ['movie-search', term],
+    queryFn: () => searchMovies(term),
+    enabled: term.length > 0,
+    staleTime: 60_000,
+  })
+}
+
+/** Up to 12 movies sharing a genre with `slug`. */
+export function useSimilar(slug: string | undefined) {
+  return useQuery({
+    queryKey: ['movie-similar', slug],
+    queryFn: () => fetchSimilar(slug as string),
+    enabled: !!slug,
+    staleTime: ROW_STALE,
+  })
+}
+
+/** Resume row for signed-in users (no request when logged out). */
+export function useContinueWatching() {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
+  return useQuery({
+    queryKey: ['continue-watching'],
+    queryFn: fetchContinueWatching,
+    enabled: isAuthenticated,
+    staleTime: 60_000,
+  })
+}
+
+/** POST /movies/{slug}/view/ once per player session. */
+export function useTrackMovieView() {
+  return useMutation({
+    mutationFn: (slug: string) => trackMovieView(slug),
+  })
+}
+
+export function useSubscribeCategory() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (slug: string) => subscribeCategory(slug),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['categories'] })
+    },
+  })
+}
+
+export function useUnsubscribeCategory() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (slug: string) => unsubscribeCategory(slug),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['categories'] })
+    },
   })
 }
 

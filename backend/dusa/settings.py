@@ -254,11 +254,35 @@ import mimetypes
 mimetypes.add_type("video/mp4", ".mp4", True)
 mimetypes.add_type("video/webm", ".webm", True)
 
-# If using Cloudinary for videos, ensure it's configured
-if os.getenv('CLOUDINARY_URL'):
+# ==================================================
+# CLOUDINARY (Phase 1) — env-driven, additive
+# ==================================================
+# Preferred: explicit triple (CLOUD_NAME / API_KEY / API_SECRET).
+# Fallback: legacy single CLOUDINARY_URL so existing uploads keep working.
+_cld_cloud = os.getenv('CLOUDINARY_CLOUD_NAME')
+_cld_key = os.getenv('CLOUDINARY_API_KEY')
+_cld_secret = os.getenv('CLOUDINARY_API_SECRET')
+
+if _cld_cloud and _cld_key and _cld_secret:
+    CLOUDINARY_STORAGE = {
+        'CLOUD_NAME': _cld_cloud,
+        'API_KEY': _cld_key,
+        'API_SECRET': _cld_secret,
+    }
+elif os.getenv('CLOUDINARY_URL'):
     CLOUDINARY_STORAGE = {
         'CLOUDINARY_URL': os.getenv('CLOUDINARY_URL')
     }
+
+# Watermark baked into streamed/downloaded derivatives.
+# public_id of the logo asset on Cloudinary: dusafilms/watermark
+WATERMARK_TRANSFORM = os.getenv(
+    'WATERMARK_TRANSFORM',
+    'l_dusafilms:watermark,g_south_east,x_40,y_40,o_40,w_180',
+)
+
+# Absolute URL of the SPA (used by emails / deep links in later phases).
+FRONTEND_URL = os.getenv('FRONTEND_URL', 'http://localhost:5173')
 
 # ==================================================
 # REST API (Phase 2)

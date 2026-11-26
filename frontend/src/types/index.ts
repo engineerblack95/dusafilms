@@ -5,8 +5,18 @@ export interface Category {
   name: string
   slug: string
   image_url: string | null
+  /** Phase 1 serializer alias of image_url. */
+  image?: string | null
   movies_count: number
   followers_count: number
+}
+
+/** Placeholder until a Person model lands; the API returns [] for now. */
+export interface CastMember {
+  id: number
+  name: string
+  role?: string
+  photo_url?: string | null
 }
 
 export interface Movie {
@@ -22,9 +32,27 @@ export interface Movie {
   average_rating: number
   ratings_count: number
   comments_count: number
+  // Phase 1 additive fields (list serializer)
+  backdrop_url?: string | null
+  duration_seconds?: number
+  release_year?: number | null
+  maturity_rating?: string
+  language?: string
+  country?: string
+  view_count?: number
+  is_featured?: boolean
+  is_published?: boolean
+  /** Names in list payloads, nested Category objects in detail payloads. */
+  genres?: Array<string | Category>
+  categories?: string[]
+  cloudinary_ready?: boolean
   // detail-only fields
   download_link?: string | null
+  hls_url?: string | null
+  trailer_url?: string | null
+  cast?: CastMember[]
   related?: Movie[]
+  related_movies?: Movie[]
 }
 
 export interface Reply {
@@ -94,6 +122,14 @@ export interface WatchProgressEntry {
   id: number
   movie: number
   movie_slug: string
+  progress_percent: number
+  last_watched: string
+}
+
+/** Phase 1: /movies/continue-watching/ returns the full movie card. */
+export interface ContinueWatchingEntry {
+  id: number
+  movie: Movie
   progress_percent: number
   last_watched: string
 }

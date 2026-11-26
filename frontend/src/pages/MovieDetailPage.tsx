@@ -1,20 +1,21 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Play, Bookmark, Star, ArrowLeft, Send } from 'lucide-react'
+import { Play, Bookmark, Star, ArrowLeft, Send, Bell, BellOff } from 'lucide-react'
 import {
   Button, Badge, MovieRow, DetailHeroSkeleton, Avatar, Textarea, Input, Label, toast,
 } from '@/components/ui'
 import { api } from '@/api/client'
 import { useAuthStore } from '@/store/authStore'
-import { useMovie } from '@/hooks/useMovies'
+import { useMovie, useSimilar, useSubscribeCategory, useUnsubscribeCategory } from '@/hooks/useMovies'
 import { formatRating, formatTimeAgo } from '@/lib/utils'
-import type { Comment, Paginated } from '@/types'
+import type { Category, Comment, Paginated } from '@/types'
 
 export default function MovieDetailPage() {
   const { slug } = useParams<{ slug: string }>()
   const navigate = useNavigate()
   const { data: movie, isLoading, isError } = useMovie(slug)
+  const similar = useSimilar(slug)
 
   if (isLoading) {
     return (
@@ -43,8 +44,12 @@ export default function MovieDetailPage() {
       {/* Backdrop */}
       <div className="relative -mx-4 -mt-8 overflow-hidden sm:-mx-6">
         <div className="relative aspect-[16/9] max-h-[460px] w-full bg-ink-surface">
-          {movie.thumbnail_url && (
-            <img src={movie.thumbnail_url} alt="" className="h-full w-full object-cover object-top" />
+          {(movie.backdrop_url ?? movie.thumbnail_url) && (
+            <img
+              src={movie.backdrop_url ?? movie.thumbnail_url ?? ''}
+              alt=""
+              className="h-full w-full object-cover object-top"
+            />
           )}
           <div className="absolute inset-0 bg-gradient-to-t from-ink-black via-ink-black/50 to-transparent" aria-hidden />
         </div>
@@ -72,13 +77,21 @@ export default function MovieDetailPage() {
               {formatRating(movie.average_rating)}
               <span className="ml-1 font-normal text-hint-white">({movie.ratings_count})</span>
             </span>
-            <span className="tabular-nums">{year}</span>
+            <span className="tabular-nums">{movie.release_year ?? year}</span>
+            {movie.maturity_rating && <Badge variant="outline">{movie.maturity_rating}</Badge>}
+            {movie.duration_seconds ? <span>{formatDuration(movie.duration_seconds)}</span> : null}
+            {movie.language && <span>{movie.language}</span>}
             {movie.category?.name && <Badge variant="genre">{movie.category.name}</Badge>}
             <span>{movie.comments_count} comments</span>
+            {typeof movie.view_count === 'number' && movie.view_count > 0 && (
+              <span className="tabular-nums">{movie.view_count.toLocaleString()} views</span>
+            )}
             <span>{formatTimeAgo(movie.upload_time)}</span>
           </div>
 
           <p className="max-w-3xl leading-relaxed text-muted-white">{movie.description}</p>
+
+          <GenreChips genres={genreObjects(movie.genres)} />
 
           <div className="flex flex-wrap gap-3 pt-2">
             <Button size="lg" onClick={() => navigate(`/watch/${movie.slug}`)}>
@@ -98,10 +111,13 @@ export default function MovieDetailPage() {
         </div>
       </section>
 
-      {/* More like this */}
-      {movie.related && movie.related.length > 0 && (
-        <MovieRow title="More like this" movies={movie.related} isLoading={false} />
-      )}
+      {/* More like this — genre-based `similar` endpoint, related fallback */}
+      {(() => {
+        const more = similar.data && similar.data.length > 0 ? similar.data : (movie.related ?? [])
+        return more.length > 0 ? (
+          <MovieRow title="More like this" movies={more} isLoading={similar.isLoading} />
+        ) : null
+      })()}
 
       {/* Comments */}
       <CommentsSection movieId={movie.id} slug={movie.slug} />
@@ -234,4 +250,74 @@ function CommentsSection({ movieId, slug }: { movieId: number; slug: string }) {
       </ul>
     </section>
   )
+}
+
+/** Detail serializer nests full Category objects; list payloads use names. */
+function genreObjects(genres: Array<string | Category> | undefined): Category[] {
+  if (!genres) return []
+  return genres.filter((g): g is Category => typeof g === 'object' && g !== null)
+}
+
+/**
+ * Genre pills that double as subscribe toggles (Phase 1).
+ * Initial state is unknown per genre, so the first click subscribes and the
+ * response drives the icon from then on.
+ */
+function GenreChips({ genres }: { genres: Category[] }) {
+  const navigate = useNavigate()
+  const { isAuthenticated } = useAuthStore()
+  const subscribe = useSubscribeCategory()
+  const unsubscribe = useUnsubscribeCategory()
+  const [subscribed, setSubscribed] = useState<Record<string, boolean>>({})
+
+  if (genres.length === 0) return null
+
+  const toggle = (genre: Category) => {
+    if (!isAuthenticated) {
+      toast.info('Sign in to follow genres.')
+      navigate('/login')
+      return
+    }
+    const isOn = Boolean(subscribed[genre.slug])
+    const mutation = isOn ? unsubscribe : subscribe
+    mutation.mutate(genre.slug, {
+      onSuccess: (data) => {
+        setSubscribed((prev) => ({ ...prev, [genre.slug]: data.subscribed }))
+        toast.success(data.detail)
+      },
+      onError: () => toast.error('Could not update your genre subscription.'),
+    })
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-2" aria-label="Genres">
+      {genres.map((genre) => {
+        const isOn = Boolean(subscribed[genre.slug])
+        return (
+          <button
+            key={genre.id}
+            type="button"
+            onClick={() => toggle(genre)}
+            aria-pressed={isOn}
+            aria-label={isOn ? `Unfollow ${genre.name}` : `Follow ${genre.name}`}
+            className={
+              'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition ' +
+              (isOn
+                ? 'border-brand-red bg-brand-red/15 text-brand-red'
+                : 'border-ink-border bg-ink-elevated text-muted-white hover:text-pure-white')
+            }
+          >
+            {isOn ? <BellOff className="h-3.5 w-3.5" aria-hidden /> : <Bell className="h-3.5 w-3.5" aria-hidden />}
+            {genre.name}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+function formatDuration(seconds: number): string {
+  const hours = Math.floor(seconds / 3600)
+  const minutes = Math.round((seconds % 3600) / 60)
+  return hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`
 }

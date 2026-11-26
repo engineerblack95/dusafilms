@@ -5,7 +5,7 @@ Cinema-grade movie streaming platform, decoupled architecture:
 - **Backend** — Django 5.2 + PostgreSQL + Django REST Framework, JSON API under `/api/v1/`
   (JWT auth via SimpleJWT). The original template-based HTML site still works unchanged.
 - **Frontend** — React 19 + TypeScript 7 + Vite + Tailwind CSS 3 + TanStack Query +
-  Zustand + React Hook Form/Zod + framer-motion. Premium Netflix-style dark UI.
+  Zustand + React Hook Form/Zod + framer-motion. Premium cinema-style dark UI.
 
 ## Structure
 

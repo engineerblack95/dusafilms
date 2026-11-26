@@ -11,10 +11,8 @@ class Profile(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE)
     otp = models.CharField(max_length=6, blank=True, null=True)
     otp_created_at = models.DateTimeField(null=True, blank=True)
-    # Use CloudinaryField for production, ImageField for local
-    profile_photo = models.ImageField(upload_to='profile_photos/', blank=True, null=True, default=None)
-    # Or use CloudinaryField:
-    # profile_photo = CloudinaryField('image', blank=True, null=True)
+    # Cloudinary storage: local filesystem is ephemeral on Render free tier.
+    profile_photo = CloudinaryField('image', blank=True, null=True, default=None)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

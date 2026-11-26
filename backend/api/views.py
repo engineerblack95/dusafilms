@@ -1,5 +1,8 @@
 from django.contrib.auth import get_user_model
-from django.db.models import Avg, Count
+from datetime import timedelta
+from django.contrib.postgres.search import SearchVector, SearchQuery, SearchRank
+from django.db.models import Avg, Count, F, Q
+from django.utils import timezone
 from rest_framework import viewsets, generics, status, filters
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny, IsAuthenticated, IsAuthenticatedOrReadOnly
@@ -9,7 +12,7 @@ from django_filters.rest_framework import DjangoFilterBackend
 
 from movies.models import (
     Category, Movie, Comment, WatchLater, MovieRating,
-    WatchProgress, WatchedMovie, TeamMember,
+    WatchProgress, WatchedMovie, TeamMember, UserCategoryFollow,
 )
 from announcements.models import Announcement
 from contact.models import ContactMessage
@@ -17,7 +20,8 @@ from contact.models import ContactMessage
 from .serializers import (
     CategorySerializer, MovieListSerializer, MovieDetailSerializer,
     CommentSerializer, WatchLaterSerializer, MovieRatingSerializer,
-    WatchProgressSerializer, WatchedMovieSerializer, AnnouncementSerializer,
+    WatchProgressSerializer, ContinueWatchingSerializer,
+    WatchedMovieSerializer, AnnouncementSerializer,
     TeamMemberSerializer, ContactMessageSerializer,
     UserSerializer, RegisterSerializer,
 )
@@ -48,11 +52,57 @@ class CategoryViewSet(viewsets.ReadOnlyModelViewSet):
         serializer = MovieListSerializer(page, many=True)
         return paginator.get_paginated_response(serializer.data)
 
+    # -------------------------
+    # Phase 1: genre subscriptions
+    # -------------------------
+
+    @action(detail=True, methods=['post'], permission_classes=[IsAuthenticated])
+    def subscribe(self, request, slug=None):
+        """POST /api/v1/categories/<slug>/subscribe/"""
+        category = self.get_object()
+        _, created = UserCategoryFollow.objects.get_or_create(
+            user=request.user, category=category,
+            defaults={'receive_emails': True},
+        )
+        return Response(
+            {
+                'detail': 'Subscribed.' if created else 'Already subscribed.',
+                'subscribed': True,
+                'followers_count': category.followers_count,
+            },
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
+
+    @action(detail=True, methods=['delete'], permission_classes=[IsAuthenticated])
+    def unsubscribe(self, request, slug=None):
+        """DELETE /api/v1/categories/<slug>/unsubscribe/"""
+        category = self.get_object()
+        deleted, _ = UserCategoryFollow.objects.filter(
+            user=request.user, category=category,
+        ).delete()
+        return Response({
+            'detail': 'Unsubscribed.' if deleted else 'Not subscribed.',
+            'subscribed': False,
+            'followers_count': category.followers_count,
+        })
+
+    @action(detail=True, methods=['get'])
+    def followers(self, request, slug=None):
+        """GET /api/v1/categories/<slug>/followers/ — count (+ your state)."""
+        category = self.get_object()
+        following = (
+            request.user.is_authenticated
+            and UserCategoryFollow.objects.filter(
+                user=request.user, category=category).exists()
+        )
+        return Response({'followers_count': category.followers_count,
+                         'following': bool(following)})
+
 
 class MovieViewSet(viewsets.ReadOnlyModelViewSet):
     """
     Movies: GET /api/v1/movies/
-    Filters: ?search= &category=<slug> &ordering=<upload_time|-title|...>
+    Filters: ?search= &category__slug=<slug> &ordering=<upload_time|-title|...>
     """
     serializer_class = MovieListSerializer
     lookup_field = 'slug'
@@ -63,38 +113,121 @@ class MovieViewSet(viewsets.ReadOnlyModelViewSet):
     ordering = ['-upload_time']
 
     def get_queryset(self):
-        return Movie.objects.select_related('category').all()
+        # Public catalogue: unpublished titles must never leak through any
+        # action (list, retrieve, trending, search, similar, ...).
+        return (
+            Movie.objects.filter(is_published=True)
+            .select_related('category')
+            .prefetch_related('genres')
+        )
 
     def get_serializer_class(self):
         if self.action == 'retrieve':
             return MovieDetailSerializer
         return MovieListSerializer
 
+    def _paginated(self, qs, serializer_class=MovieListSerializer):
+        page = self.paginate_queryset(qs)
+        serializer = serializer_class(page, many=True)
+        return self.get_paginated_response(serializer.data)
+
     @action(detail=False, methods=['get'])
     def trending(self, request):
-        """Most commented movies - GET /api/v1/movies/trending/"""
-        qs = self.get_queryset().annotate(num_comments=Count('movie_comments')) \
-            .order_by('-num_comments', '-upload_time')
-        page = self.paginate_queryset(qs)
-        serializer = MovieListSerializer(page, many=True)
-        return self.get_paginated_response(serializer.data)
+        """Top 20 by view_count in the last 30 days (all-time fallback).
+        GET /api/v1/movies/trending/
+        """
+        since = timezone.now() - timedelta(days=30)
+        qs = self.get_queryset().filter(
+            is_published=True, upload_time__gte=since,
+        ).order_by('-view_count', '-upload_time')
+        if not qs.exists():
+            # Fresh/small catalogs: never show an empty trending row.
+            qs = self.get_queryset().filter(is_published=True) \
+                .order_by('-view_count', '-upload_time')
+        return self._paginated(qs)
 
     @action(detail=False, methods=['get'])
     def new_releases(self, request):
         """Newest movies - GET /api/v1/movies/new_releases/"""
-        qs = self.get_queryset().order_by('-upload_time')
-        page = self.paginate_queryset(qs)
-        serializer = MovieListSerializer(page, many=True)
-        return self.get_paginated_response(serializer.data)
+        qs = self.get_queryset().filter(is_published=True) \
+            .order_by('-upload_time')
+        return self._paginated(qs)
+
+    @action(detail=False, methods=['get'], url_path='new-releases')
+    def new_releases_alias(self, request):
+        """Spec-compatible alias - GET /api/v1/movies/new-releases/"""
+        return self.new_releases(request)
+
+    @action(detail=False, methods=['get'])
+    def featured(self, request):
+        """GET /api/v1/movies/featured/"""
+        qs = self.get_queryset().filter(is_published=True, is_featured=True) \
+            .order_by('-upload_time')
+        return self._paginated(qs)
 
     @action(detail=False, methods=['get'])
     def top_rated(self, request):
         """Highest average rating - GET /api/v1/movies/top_rated/"""
         qs = self.get_queryset().annotate(avg_rating=Avg('ratings__rating')) \
             .filter(avg_rating__isnull=False).order_by('-avg_rating', '-upload_time')
+        return self._paginated(qs)
+
+    @action(detail=False, methods=['get'])
+    def search(self, request):
+        """Postgres full-text search - GET /api/v1/movies/search/?q=<term>
+
+        Weights: title (A) > description (B) > category name (C).
+        """
+        term = (request.query_params.get('q') or '').strip()
+        if not term:
+            return Response({'count': 0, 'next': None, 'previous': None, 'results': []})
+
+        vector = (
+            SearchVector('title', weight='A')
+            + SearchVector('description', weight='B')
+            + SearchVector('category__name', weight='C')
+        )
+        qs = (
+            self.get_queryset()
+            .filter(is_published=True)
+            .annotate(rank=SearchRank(vector, SearchQuery(term)))
+            .filter(rank__gte=0.01)
+            .order_by('-rank', '-upload_time')
+        )
+        return self._paginated(qs)
+
+    @action(detail=False, methods=['get'],
+            permission_classes=[IsAuthenticated],
+            url_path='continue-watching')
+    def continue_watching(self, request):
+        """GET /api/v1/movies/continue-watching/ (JWT)"""
+        qs = WatchProgress.objects.filter(
+            user=request.user,
+            progress_percent__gt=1,
+            progress_percent__lte=95,
+        ).select_related('movie__category').prefetch_related('movie__genres') \
+         .order_by('-last_watched')
         page = self.paginate_queryset(qs)
-        serializer = MovieListSerializer(page, many=True)
+        serializer = ContinueWatchingSerializer(page, many=True)
         return self.get_paginated_response(serializer.data)
+
+    @action(detail=True, methods=['get'])
+    def similar(self, request, slug=None):
+        """12 movies sharing any genre (or the category) — GET /movies/<slug>/similar/"""
+        movie = self.get_object()
+        genre_ids = list(movie.genres.values_list('id', flat=True))
+        qs = self.get_queryset().filter(
+            Q(genres__in=genre_ids) | Q(category=movie.category)
+        ).exclude(pk=movie.pk).distinct().order_by('-view_count', '-upload_time')[:12]
+        return Response(MovieListSerializer(qs, many=True).data)
+
+    @action(detail=True, methods=['post'])
+    def view(self, request, slug=None):
+        """Atomic view counter — POST /api/v1/movies/<slug>/view/"""
+        movie = self.get_object()
+        Movie.objects.filter(pk=movie.pk).update(view_count=F('view_count') + 1)
+        movie.refresh_from_db(fields=['view_count'])
+        return Response({'view_count': movie.view_count})
 
     @action(detail=True, methods=['get'])
     def related(self, request, slug=None):

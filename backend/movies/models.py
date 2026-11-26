@@ -42,12 +42,38 @@ class Movie(models.Model):
 
     slug = models.SlugField(blank=True, unique=True)
     upload_time = models.DateTimeField(default=now)
-    
+
     # Database field for comment count (cached value)
     comments_count = models.IntegerField(default=0)
 
+    # ---------------------------------------------------------
+    # Phase 1 extensions (all defaulted/nullable — existing rows safe)
+    # ---------------------------------------------------------
+    is_published = models.BooleanField(default=True)
+    is_featured = models.BooleanField(default=False)
+    is_approved = models.BooleanField(default=True)
+    backdrop = CloudinaryField('image', blank=True, null=True)
+    # Uploaded master video. The URL is NEVER serialized to clients.
+    cloudinary_video = CloudinaryField('video', resource_type='video', blank=True, null=True)
+    hls_url = models.URLField(max_length=500, blank=True, null=True)
+    trailer_url = models.URLField(max_length=500, blank=True, null=True)
+    duration_seconds = models.IntegerField(default=0)
+    release_year = models.IntegerField(null=True, blank=True)
+    maturity_rating = models.CharField(max_length=10, blank=True, default='')
+    language = models.CharField(max_length=20, blank=True, default='English')
+    country = models.CharField(max_length=50, blank=True, default='')
+    view_count = models.IntegerField(default=0)
+    genres = models.ManyToManyField(
+        Category, related_name='genre_movies', blank=True,
+    )
+
     class Meta:
         ordering = ['-upload_time']
+        indexes = [
+            models.Index(fields=['is_published', 'upload_time']),
+            models.Index(fields=['release_year']),
+            models.Index(fields=['view_count']),
+        ]
 
     def update_comments_count(self):
         """Update the cached comments count from actual comments"""
@@ -88,7 +114,12 @@ class Movie(models.Model):
 
     def save(self, *args, **kwargs):
         if not self.slug:
-            self.slug = slugify(self.title)
+            base = slugify(self.title)[:200] or 'movie'
+            slug, counter = base, 1
+            while Movie.objects.filter(slug=slug).exclude(pk=self.pk).exists():
+                slug = f"{base}-{counter}"
+                counter += 1
+            self.slug = slug
         super().save(*args, **kwargs)
 
     def __str__(self):

@@ -3,18 +3,36 @@ import { Play, Bookmark, Star, Clapperboard } from 'lucide-react'
 import { Button, MovieRow, toast } from '@/components/ui'
 import { api } from '@/api/client'
 import { useAuthStore } from '@/store/authStore'
-import { useMovieRow, pickHero } from '@/hooks/useMovies'
+import { useMovieRow, useFeatured, useContinueWatching, pickHero } from '@/hooks/useMovies'
 import { formatRating } from '@/lib/utils'
 
 export default function Home() {
   const trending = useMovieRow('trending')
   const newReleases = useMovieRow('new_releases')
   const topRated = useMovieRow('top_rated')
-  const hero = pickHero([topRated.data, newReleases.data, trending.data])
+  const featured = useFeatured()
+  const continueWatching = useContinueWatching()
+
+  const hero = pickHero([featured.data, topRated.data, newReleases.data, trending.data])
+  const continueMovies = continueWatching.data?.results.map((entry) => entry.movie)
 
   return (
     <div className="animate-fade-in space-y-10">
       <Hero movie={hero} />
+      {continueMovies && continueMovies.length > 0 && (
+        <MovieRow
+          title="Continue Watching"
+          movies={continueMovies}
+          isLoading={continueWatching.isLoading}
+        />
+      )}
+      {featured.data && featured.data.results.length > 0 && (
+        <MovieRow
+          title="Featured"
+          movies={featured.data.results}
+          isLoading={featured.isLoading}
+        />
+      )}
       <MovieRow title="Trending Now" movies={trending.data?.results} isLoading={trending.isLoading} />
       <MovieRow title="New Releases" movies={newReleases.data?.results} isLoading={newReleases.isLoading} />
       <MovieRow title="Top Rated" movies={topRated.data?.results} isLoading={topRated.isLoading} />

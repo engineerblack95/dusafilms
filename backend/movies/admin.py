@@ -1,6 +1,7 @@
 from django.contrib import admin
 from django import forms
 from django.db.models import Count, Avg
+from django.utils.html import format_html
 from .models import (
     Category, Movie, Comment, Reply, WatchedMovie, 
     UserCategoryFollow, WatchLater, MovieRating, WatchProgress, 
@@ -65,12 +66,20 @@ class CategoryAdmin(admin.ModelAdmin):
 @admin.register(Movie)
 class MovieAdmin(admin.ModelAdmin):
     form = MovieAdminForm
-    list_display = ("title", "category", "upload_time", "display_comments_count", "display_ratings_count", "display_average_rating")
-    list_filter = ("category", "upload_time")
+    list_display = (
+        "title", "category", "upload_time",
+        "is_published", "is_featured", "release_year", "duration_seconds",
+        "display_comments_count", "display_ratings_count", "display_average_rating",
+    )
+    list_filter = ("is_published", "is_featured", "category", "genres", "upload_time")
     search_fields = ("title", "description")
     prepopulated_fields = {"slug": ("title",)}
-    readonly_fields = ("upload_time",)
-    
+    readonly_fields = (
+        "upload_time", "view_count",
+        "thumbnail_preview", "backdrop_preview", "video_status",
+    )
+    actions = ["publish_movies", "unpublish_movies", "feature_movies", "unfeature_movies"]
+
     def get_queryset(self, request):
         """Optimize queryset with annotations for ratings"""
         queryset = super().get_queryset(request)
@@ -78,15 +87,71 @@ class MovieAdmin(admin.ModelAdmin):
         return queryset.annotate(
             _ratings_count=Count('ratings', distinct=True),
             _average_rating=Avg('ratings__rating')
-        )
+        ).prefetch_related('genres')
     
     def get_form(self, request, obj=None, **kwargs):
         """Add help text for fields"""
         form = super().get_form(request, obj, **kwargs)
         form.base_fields['thumbnail'].help_text = "Upload a thumbnail image (JPG, PNG, GIF) - Max 5MB. DO NOT upload videos here."
-        form.base_fields['video_url'].help_text = "Enter the video URL (YouTube, Vimeo, or direct video link)."
+        form.base_fields['video_url'].help_text = "External video URL (archive.org, etc.). Used when no Cloudinary video is set."
         form.base_fields['download_link'].help_text = "Optional: Add a download link for this movie."
         return form
+
+    # ----- media previews (read-only helpers) -----
+    def thumbnail_preview(self, obj):
+        try:
+            if obj.thumbnail:
+                return format_html(
+                    '<img src="{}" style="max-height:120px;border-radius:6px;" alt="thumbnail">',
+                    obj.thumbnail.url,
+                )
+        except Exception:
+            pass
+        return "—"
+    thumbnail_preview.short_description = "Thumbnail preview"
+
+    def backdrop_preview(self, obj):
+        try:
+            if obj.backdrop:
+                return format_html(
+                    '<img src="{}" style="max-height:120px;border-radius:6px;" alt="backdrop">',
+                    obj.backdrop.url,
+                )
+        except Exception:
+            pass
+        return "—"
+    backdrop_preview.short_description = "Backdrop preview"
+
+    def video_status(self, obj):
+        if obj.cloudinary_video:
+            return format_html('<b style="color:#1a7f37;">Cloudinary master ✓</b>')
+        if obj.hls_url:
+            return format_html('<b style="color:#1a7f37;">HLS ready ✓</b>')
+        if obj.video_url:
+            return format_html('<b style="color:#9a6700;">External URL</b>')
+        return format_html('<b style="color:#cf222e;">No video</b>')
+    video_status.short_description = "Video status"
+
+    # ----- bulk actions -----
+    @admin.action(description="Publish selected movies")
+    def publish_movies(self, request, queryset):
+        updated = queryset.update(is_published=True)
+        self.message_user(request, f"{updated} movie(s) published.")
+
+    @admin.action(description="Unpublish selected movies")
+    def unpublish_movies(self, request, queryset):
+        updated = queryset.update(is_published=False)
+        self.message_user(request, f"{updated} movie(s) unpublished.")
+
+    @admin.action(description="Feature selected movies")
+    def feature_movies(self, request, queryset):
+        updated = queryset.update(is_featured=True)
+        self.message_user(request, f"{updated} movie(s) featured.")
+
+    @admin.action(description="Unfeature selected movies")
+    def unfeature_movies(self, request, queryset):
+        updated = queryset.update(is_featured=False)
+        self.message_user(request, f"{updated} movie(s) unfeatured.")
     
     def display_comments_count(self, obj):
         """Display number of comments from cached field"""

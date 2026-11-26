@@ -16,9 +16,10 @@ def _clean_time_ago(value):
 class CategorySerializer(serializers.ModelSerializer):
     movies_count = serializers.SerializerMethodField()
     image_url = serializers.SerializerMethodField()
+    image = serializers.SerializerMethodField()
     class Meta:
         model = Category
-        fields = ['id', 'name', 'slug', 'image_url', 'movies_count', 'followers_count']
+        fields = ['id', 'name', 'slug', 'image_url', 'image', 'movies_count', 'followers_count']
 
     def get_movies_count(self, obj):
         return obj.movies.count()
@@ -29,12 +30,20 @@ class CategorySerializer(serializers.ModelSerializer):
         except Exception:
             return None
 
+    def get_image(self, obj):
+        # Spec-compatible alias of image_url (no client breakage).
+        return self.get_image_url(obj)
+
 
 class MovieListSerializer(serializers.ModelSerializer):
     """Lightweight serializer for horizontal rows / grids."""
     category = CategorySerializer(read_only=True)
     thumbnail_url = serializers.SerializerMethodField()
+    backdrop_url = serializers.SerializerMethodField()
     time_ago = serializers.SerializerMethodField()
+    genres = serializers.SerializerMethodField()
+    categories = serializers.SerializerMethodField()
+    cloudinary_ready = serializers.SerializerMethodField()
 
     class Meta:
         model = Movie
@@ -42,6 +51,11 @@ class MovieListSerializer(serializers.ModelSerializer):
             'id', 'title', 'slug', 'description', 'category',
             'thumbnail_url', 'video_url', 'upload_time', 'time_ago',
             'average_rating', 'ratings_count', 'comments_count',
+            # Phase 1 additions
+            'backdrop_url', 'duration_seconds', 'release_year',
+            'maturity_rating', 'language', 'country', 'view_count',
+            'is_featured', 'is_published', 'genres', 'categories',
+            'cloudinary_ready',
         ]
 
     def get_thumbnail_url(self, obj):
@@ -50,20 +64,54 @@ class MovieListSerializer(serializers.ModelSerializer):
         except Exception:
             return None
 
+    def get_backdrop_url(self, obj):
+        try:
+            return obj.backdrop.url if obj.backdrop else None
+        except Exception:
+            return None
+
     def get_time_ago(self, obj):
         return _clean_time_ago(obj.time_ago)
+
+    def get_genres(self, obj):
+        # Names only in list payloads (cheap; prefetched by the viewset).
+        return [g.name for g in obj.genres.all()]
+
+    def get_categories(self, obj):
+        names = [g.name for g in obj.genres.all()]
+        if obj.category and obj.category.name not in names:
+            names.insert(0, obj.category.name)
+        return names
+
+    def get_cloudinary_ready(self, obj):
+        """Whether a Cloudinary master exists — never expose its URL."""
+        return bool(obj.cloudinary_video)
 
 
 class MovieDetailSerializer(MovieListSerializer):
     """Full serializer for the movie detail page."""
     download_link = serializers.URLField(read_only=True)
     related = serializers.SerializerMethodField()
+    related_movies = serializers.SerializerMethodField()
+    genres = CategorySerializer(many=True, read_only=True)  # full nested in detail
+    cast = serializers.SerializerMethodField()
 
     class Meta(MovieListSerializer.Meta):
-        fields = MovieListSerializer.Meta.fields + ['download_link', 'related']
+        fields = MovieListSerializer.Meta.fields + [
+            'download_link', 'related', 'related_movies',
+            'hls_url', 'trailer_url', 'cast',
+        ]
 
     def get_related(self, obj):
         return MovieListSerializer(obj.related_movies, many=True).data
+
+    def get_related_movies(self, obj):
+        # Spec-compatible alias of `related`.
+        return self.get_related(obj)
+
+    def get_cast(self, obj):
+        # Person model arrives in a later phase; stable empty array now.
+        return []
 
 
 class ReplySerializer(serializers.ModelSerializer):
@@ -142,6 +190,15 @@ class WatchProgressSerializer(serializers.ModelSerializer):
         model = WatchProgress
         fields = ['id', 'movie', 'movie_slug', 'progress_percent', 'last_watched']
         read_only_fields = ['user', 'movie']
+
+
+class ContinueWatchingSerializer(serializers.ModelSerializer):
+    """Phase 1: /api/v1/movies/continue-watching/ — progress + full movie card."""
+    movie = MovieListSerializer(read_only=True)
+
+    class Meta:
+        model = WatchProgress
+        fields = ['id', 'movie', 'progress_percent', 'last_watched']
 
 
 class WatchedMovieSerializer(serializers.ModelSerializer):
