@@ -1,6 +1,7 @@
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
+  Bell,
   Home,
   Clapperboard,
   Layers,
@@ -27,6 +28,7 @@ const drawerNav = [
   { to: '/watchlist', label: 'Watchlist', icon: Bookmark },
   { to: '/continue-watching', label: 'Continue Watching', icon: History },
   { to: '/search', label: 'Search', icon: Search },
+  { to: '/notifications', label: 'Notifications', icon: Bell },
   { to: '/people', label: 'People', icon: Users },
 ]
 

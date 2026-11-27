@@ -19,6 +19,7 @@ import ResetPasswordPage from '@/pages/ResetPasswordPage'
 import NotFound from '@/pages/NotFound'
 import MoviesPage from '@/pages/MoviesPage'
 import SettingsPage from '@/pages/SettingsPage'
+import NotificationsPage from '@/pages/NotificationsPage'
 import { PremiumPage } from '@/pages/Placeholders'
 
 // hls.js is heavy; keep it out of the initial bundle until /watch is opened.
@@ -78,6 +79,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <SettingsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/notifications"
+            element={
+              <ProtectedRoute>
+                <NotificationsPage />
               </ProtectedRoute>
             }
           />

@@ -199,6 +199,27 @@ export interface ContinueWatchingEntry {
   last_watched: string
 }
 
+/** Phase 9: one entry from GET /notifications/. */
+export interface NotificationLogEntry {
+  id: number
+  notification_type: string
+  status: string
+  sent_at: string
+  movie_title: string | null
+  movie_slug: string | null
+  category_name: string | null
+  category_slug: string | null
+}
+
+/** Phase 9: a followed category's email toggle. */
+export interface NotificationPreference {
+  id: number
+  category_slug: string
+  category_name: string
+  receive_emails: boolean
+  followed_at: string
+}
+
 /** DRF paginated response shape */
 export interface Paginated<T> {
   count: number

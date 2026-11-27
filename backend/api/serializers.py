@@ -10,6 +10,7 @@ from django.utils.http import urlsafe_base64_decode
 from movies.models import (
     Category, Movie, Comment, Reply, WatchLater, MovieRating,
     WatchProgress, WatchedMovie, TeamMember, Person, CastCredit,
+    NotificationLog, UserCategoryFollow,
 )
 from announcements.models import Announcement
 from contact.models import ContactMessage
@@ -174,6 +175,53 @@ class PersonDetailSerializer(PersonListSerializer):
 
     def get_credits(self, obj):
         return PersonCreditSerializer(obj.credits.all(), many=True).data
+
+
+class NotificationLogSerializer(serializers.ModelSerializer):
+    """Phase 9: a user's own email delivery log (no raw error details)."""
+    movie_title = serializers.SerializerMethodField()
+    movie_slug = serializers.SerializerMethodField()
+    category_name = serializers.SerializerMethodField()
+    category_slug = serializers.SerializerMethodField()
+
+    class Meta:
+        model = NotificationLog
+        fields = [
+            'id', 'notification_type', 'status', 'sent_at',
+            'movie_title', 'movie_slug', 'category_name', 'category_slug',
+        ]
+
+    def get_movie_title(self, obj):
+        return obj.movie.title if obj.movie_id else None
+
+    def get_movie_slug(self, obj):
+        return obj.movie.slug if obj.movie_id else None
+
+    def get_category_name(self, obj):
+        return obj.category.name if obj.category_id else None
+
+    def get_category_slug(self, obj):
+        return obj.category.slug if obj.category_id else None
+
+
+class NotificationPreferenceSerializer(serializers.ModelSerializer):
+    """Phase 9: a followed category and its email toggle."""
+    category_slug = serializers.CharField(source='category.slug', read_only=True)
+    category_name = serializers.CharField(source='category.name', read_only=True)
+
+    class Meta:
+        model = UserCategoryFollow
+        fields = [
+            'id', 'category_slug', 'category_name',
+            'receive_emails', 'followed_at',
+        ]
+        read_only_fields = ['id', 'category_slug', 'category_name', 'followed_at']
+
+
+class NotificationPreferenceUpdateSerializer(serializers.Serializer):
+    """Phase 9: PATCH body for one followed category's email toggle."""
+    category_slug = serializers.SlugField()
+    receive_emails = serializers.BooleanField()
 
 
 class MovieDetailSerializer(MovieListSerializer):

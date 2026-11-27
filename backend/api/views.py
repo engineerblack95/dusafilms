@@ -17,7 +17,7 @@ from django.contrib.postgres.search import SearchVector, SearchQuery, SearchRank
 from django.db.models import Avg, Count, F, Prefetch, Q
 from django.utils import timezone
 from django.utils.text import slugify
-from rest_framework import viewsets, generics, status, filters
+from rest_framework import viewsets, generics, status, filters, mixins
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny, IsAuthenticated, IsAuthenticatedOrReadOnly
 from rest_framework.response import Response
@@ -27,7 +27,7 @@ from django_filters.rest_framework import DjangoFilterBackend
 from movies.models import (
     Category, Movie, Comment, WatchLater, MovieRating,
     WatchProgress, WatchedMovie, TeamMember, UserCategoryFollow,
-    Person, CastCredit,
+    Person, CastCredit, NotificationLog,
 )
 from announcements.models import Announcement
 from contact.models import ContactMessage
@@ -35,6 +35,8 @@ from contact.models import ContactMessage
 from .serializers import (
     CategorySerializer, MovieListSerializer, MovieDetailSerializer,
     PersonListSerializer, PersonDetailSerializer,
+    NotificationLogSerializer, NotificationPreferenceSerializer,
+    NotificationPreferenceUpdateSerializer,
     CommentSerializer, WatchLaterSerializer, MovieRatingSerializer,
     WatchProgressSerializer, ContinueWatchingSerializer,
     WatchedMovieSerializer, AnnouncementSerializer,
@@ -245,6 +247,42 @@ class PersonViewSet(viewsets.ReadOnlyModelViewSet):
         if self.action == 'retrieve':
             return PersonDetailSerializer
         return PersonListSerializer
+
+
+class NotificationViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
+    """Phase 9: the signed-in user's notification history and preferences."""
+
+    serializer_class = NotificationLogSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return NotificationLog.objects.filter(
+            user=self.request.user,
+        ).select_related('movie', 'category')
+
+    @action(detail=False, methods=['get', 'patch'], url_path='preferences')
+    def preferences(self, request):
+        """GET/PATCH /api/v1/notifications/preferences/."""
+        if request.method == 'PATCH':
+            serializer = NotificationPreferenceUpdateSerializer(data=request.data)
+            serializer.is_valid(raise_exception=True)
+            follow = UserCategoryFollow.objects.filter(
+                user=request.user,
+                category__slug=serializer.validated_data['category_slug'],
+            ).first()
+            if follow is None:
+                return Response(
+                    {'detail': 'You do not follow that category.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            follow.receive_emails = serializer.validated_data['receive_emails']
+            follow.save(update_fields=['receive_emails'])
+            return Response(NotificationPreferenceSerializer(follow).data)
+
+        follows = UserCategoryFollow.objects.filter(
+            user=request.user,
+        ).select_related('category')
+        return Response(NotificationPreferenceSerializer(follows, many=True).data)
 
 
 class MovieViewSet(viewsets.ReadOnlyModelViewSet):

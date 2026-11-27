@@ -75,6 +75,7 @@ used by Render uptime monitoring.
 | `watch-later/` | GET/POST toggle | JWT |
 | `ratings/` | GET/POST upsert | JWT |
 | `progress/` | GET/POST/PATCH upsert | JWT |
+| `notifications/` · `notifications/preferences/` | GET · GET/PATCH | JWT |
 | `movies/{slug}/stream/` · `movies/{slug}/download/` | GET | JWT |
 | `auth/settings/` | PATCH | JWT |
 | `auth/password/` | POST | JWT |
@@ -98,6 +99,12 @@ Admin through `Person` records and inline credits on each movie.
 adds `bio` and a `credits` array (`movie_id`, `slug`, `title`, `thumbnail_url`,
 `role`, `job`, `character`, `order`). Credits on unpublished movies are hidden.
 Movie cast cards link to these profiles, which are also listed in the sidebar.
+
+`GET /api/v1/notifications/` lists only the signed-in user's email delivery log
+(`notification_type`, `status`, `sent_at`, movie/category labels). Raw delivery
+error text is intentionally omitted. `GET /api/v1/notifications/preferences/`
+lists followed genres with `receive_emails`; `PATCH` accepts `{category_slug,
+receive_emails}`. Existing category subscribe/unsubscribe endpoints are unchanged.
 
 `movies/` supports `search`, `category__slug`, `genres__slug`, `release_year`,
 `language`, `maturity_rating`, `ordering`, and `page` for the catalog grid.

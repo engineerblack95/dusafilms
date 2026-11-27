@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { NavLink, Link, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
+  Bell,
   Home,
   Clapperboard,
   Layers,
@@ -38,6 +39,7 @@ const primaryNav = [
 
 const secondaryNav = [
   { to: '/search', label: 'Search', icon: Search },
+  { to: '/notifications', label: 'Notifications', icon: Bell },
   { to: '/people', label: 'People', icon: Users },
   { to: '/profile', label: 'Profile', icon: User },
   { to: '/settings', label: 'Settings', icon: Settings },
