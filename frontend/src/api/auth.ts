@@ -1,5 +1,11 @@
 import { api, tokenStorage } from './client'
-import type { PasswordChangePayload, User, UserSettingsPayload } from '@/types'
+import type {
+  PasswordChangePayload,
+  PasswordResetConfirmPayload,
+  PasswordResetRequestPayload,
+  User,
+  UserSettingsPayload,
+} from '@/types'
 
 /**
  * Auth endpoints (JWT, SimpleJWT on the backend):
@@ -27,6 +33,16 @@ export async function updateSettings(payload: UserSettingsPayload): Promise<User
 /** Phase 5: POST /auth/password/ — current password is verified server-side. */
 export async function changePassword(payload: PasswordChangePayload): Promise<void> {
   await api.post('/auth/password/', payload)
+}
+
+/** Phase 7: request a reset link (the API never reveals account existence). */
+export async function requestPasswordReset(payload: PasswordResetRequestPayload): Promise<void> {
+  await api.post('/auth/password/reset/request/', payload)
+}
+
+/** Phase 7: confirm a reset link and set a new password. */
+export async function confirmPasswordReset(payload: PasswordResetConfirmPayload): Promise<void> {
+  await api.post('/auth/password/reset/confirm/', payload)
 }
 
 /** Exchange credentials for tokens, then hydrate the user object. */

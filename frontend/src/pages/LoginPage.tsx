@@ -110,6 +110,12 @@ export default function LoginPage() {
           )}
         </div>
 
+        <div className="-mt-2 text-right">
+          <Link to="/forgot-password" className="text-xs font-semibold text-brand-red hover:underline">
+            Forgot password?
+          </Link>
+        </div>
+
         <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
           <LogIn className="h-5 w-5" aria-hidden />
           {isSubmitting ? 'Signing in…' : 'Sign In'}

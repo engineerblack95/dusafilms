@@ -77,10 +77,16 @@ used by Render uptime monitoring.
 | `movies/{slug}/stream/` · `movies/{slug}/download/` | GET | JWT |
 | `auth/settings/` | PATCH | JWT |
 | `auth/password/` | POST | JWT |
+| `auth/password/reset/request/` · `auth/password/reset/confirm/` | POST | public |
 | `announcements/`, `team/`, `contact/` | GET · POST | public |
 
 `GET /auth/me/` stays read-only; `/settings` uses `PATCH /auth/settings/`
 and `POST /auth/password/`, both JWT-protected and scoped to the current user.
+
+Password reset links are signed with Django's token generator, emailed to the
+address on file, and point at `FRONTEND_URL/reset-password`. They stop working
+once the password changes. The request endpoint always returns the same
+message, so accounts cannot be enumerated via the API.
 
 `GET /api/v1/movies/{slug}/` includes a `cast` array of real person credits
 (`person_id`, `id`, `slug`, `name`, `role`, `character`, `order`, `photo_url`).
@@ -131,7 +137,6 @@ Rate limits: anonymous 30 req/min, authenticated 120 req/min
   baked watermark. DRM and per-title encryption are still absent.
 - `/premium` is still a styled placeholder.
 - Cast/crew are admin-managed and shown on movie details; person profile pages don't exist yet.
-- No password reset flow yet (email backend exists; the UI doesn't).
 - Thumbnails double as hero backdrops; dedicated backdrop art would look better.
 - Search is DRF `SearchFilter` (title/description contains) — fine at small
   scale, Postgres full-text search would scale better.

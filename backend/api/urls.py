@@ -23,6 +23,18 @@ auth_urls = [
     # existing GET /me/ response and method set unchanged.
     path('settings/', views.MeSettingsView.as_view(), name='auth-settings'),
     path('password/', views.ChangePasswordView.as_view(), name='auth-password'),
+    # Phase 7: public reset flow. Separate paths keep the authenticated
+    # POST /password/ endpoint and its response unchanged.
+    path(
+        'password/reset/request/',
+        views.PasswordResetRequestView.as_view(),
+        name='auth-password-reset-request',
+    ),
+    path(
+        'password/reset/confirm/',
+        views.PasswordResetConfirmView.as_view(),
+        name='auth-password-reset-confirm',
+    ),
 ]
 
 urlpatterns = [

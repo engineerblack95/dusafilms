@@ -137,6 +137,19 @@ export interface PasswordChangePayload {
   new_password2: string
 }
 
+/** Phase 7: POST /auth/password/reset/request/ payload. */
+export interface PasswordResetRequestPayload {
+  email: string
+}
+
+/** Phase 7: POST /auth/password/reset/confirm/ payload. */
+export interface PasswordResetConfirmPayload {
+  uid: string
+  token: string
+  new_password: string
+  new_password2: string
+}
+
 export interface WatchLaterEntry {
   id: number
   movie: Movie

@@ -1,4 +1,8 @@
 from django.contrib.auth import get_user_model
+from django.contrib.auth.tokens import default_token_generator
+from django.core.mail import send_mail
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
 from datetime import timedelta
 import logging
 import posixpath
@@ -34,6 +38,7 @@ from .serializers import (
     WatchedMovieSerializer, AnnouncementSerializer,
     TeamMemberSerializer, ContactMessageSerializer,
     UserSerializer, UserSettingsSerializer, PasswordChangeSerializer,
+    PasswordResetRequestSerializer, PasswordResetConfirmSerializer,
     RegisterSerializer,
 )
 
@@ -685,3 +690,62 @@ class ChangePasswordView(generics.GenericAPIView):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response({'detail': 'Password changed.'})
+
+
+class PasswordResetRequestView(generics.GenericAPIView):
+    """POST /api/v1/auth/password/reset/request/ - email a signed reset link.
+
+    Always returns the same generic message so callers cannot enumerate which
+    email addresses have accounts.
+    """
+    serializer_class = PasswordResetRequestSerializer
+    permission_classes = [AllowAny]
+    http_method_names = ['post', 'options']
+
+    def post(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        user = User.objects.filter(
+            email__iexact=serializer.validated_data['email'],
+        ).first()
+        if user:
+            uid = urlsafe_base64_encode(force_bytes(user.pk))
+            token = default_token_generator.make_token(user)
+            link = (
+                f"{settings.FRONTEND_URL.rstrip('/')}/reset-password"
+                f"?uid={uid}&token={token}"
+            )
+            try:
+                send_mail(
+                    'Reset your Dusafilms password',
+                    (
+                        f"Hi {user.first_name or user.username},\n\n"
+                        f"Use this link to choose a new password:\n{link}\n\n"
+                        "If you did not request this, you can ignore this email.\n"
+                        "The link stops working once your password changes.\n"
+                    ),
+                    settings.DEFAULT_FROM_EMAIL or 'webmaster@localhost',
+                    [user.email],
+                    fail_silently=False,
+                )
+            except Exception:
+                # Never disclose delivery failure to an anonymous caller.
+                logger.exception('Password reset email failed for user %s', user.pk)
+
+        return Response({
+            'detail': 'If an account exists for that email, a reset link has been sent.',
+        })
+
+
+class PasswordResetConfirmView(generics.GenericAPIView):
+    """POST /api/v1/auth/password/reset/confirm/ - set a new password."""
+    serializer_class = PasswordResetConfirmSerializer
+    permission_classes = [AllowAny]
+    http_method_names = ['post', 'options']
+
+    def post(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response({'detail': 'Password reset. You can now sign in.'})
