@@ -220,33 +220,24 @@ export default function MoviesPage() {
         )}
       </div>
 
-      {catalog.isError ? (
-        <div className="space-y-3 py-12 text-center">
-          <p className="text-muted-white">Could not load the catalog.</p>
-          <Button variant="secondary" onClick={() => catalog.refetch()}>
-            Try again
+      <MovieGrid
+        movies={movies}
+        isLoading={catalog.isPending && !catalog.data}
+        error={catalog.error}
+        onRetry={catalog.refetch}
+        emptyMessage={hasFilters ? 'No movies match these filters.' : 'No movies yet.'}
+      />
+
+      {!catalog.isError && catalog.hasNextPage && (
+        <div className="flex justify-center pt-2">
+          <Button
+            variant="secondary"
+            onClick={() => catalog.fetchNextPage()}
+            disabled={catalog.isFetchingNextPage}
+          >
+            {catalog.isFetchingNextPage ? 'Loading…' : 'Load more'}
           </Button>
         </div>
-      ) : (
-        <>
-          <MovieGrid
-            movies={movies}
-            isLoading={catalog.isPending && !catalog.data}
-            emptyMessage={hasFilters ? 'No movies match these filters.' : 'No movies yet.'}
-          />
-
-          {catalog.hasNextPage && (
-            <div className="flex justify-center pt-2">
-              <Button
-                variant="secondary"
-                onClick={() => catalog.fetchNextPage()}
-                disabled={catalog.isFetchingNextPage}
-              >
-                {catalog.isFetchingNextPage ? 'Loading…' : 'Load more'}
-              </Button>
-            </div>
-          )}
-        </>
       )}
     </div>
   )

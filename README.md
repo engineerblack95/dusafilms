@@ -60,6 +60,11 @@ The Vite dev server proxies nothing — the SPA calls Django directly at
 `localhost:5173` is pre-configured when `DEBUG=True` and `CORS_ALLOWED_ORIGINS`
 is unset.
 
+The SPA uses one shared API error formatter: HTTP 429 responses become a plain
+“Too many requests. Please wait … and try again.” message, and failed queries
+render an accessible inline error state with a retry button instead of an empty
+grid or toast-only failure.
+
 **Health check:** `GET /health` (or `/health/`) returns JSON with DB status —
 used by Render uptime monitoring.
 

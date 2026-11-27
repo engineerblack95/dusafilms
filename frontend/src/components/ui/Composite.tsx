@@ -1,6 +1,8 @@
 import { cn } from '@/lib/utils'
+import { getApiErrorMessage } from '@/lib/apiErrors'
 import { Skeleton, MovieCardSkeleton } from './Skeleton'
 import { MovieCard } from './MovieCard'
+import { ErrorState } from './ErrorState'
 import type { Movie } from '@/types'
 
 /** Title + optional "See all" link for horizontal rows. */
@@ -21,45 +23,78 @@ export function SectionHeading({
   )
 }
 
-/** Horizontal scroll row of MovieCards with skeleton loading state. */
+/** Horizontal scroll row of MovieCards with loading, empty, and error states. */
 export function MovieRow({
   title,
   movies,
   isLoading,
   action,
+  error,
+  onRetry,
+  emptyMessage = 'Nothing here yet.',
 }: {
   title: string
   movies: Movie[] | undefined
   isLoading: boolean
   action?: React.ReactNode
+  error?: unknown
+  onRetry?: () => void
+  emptyMessage?: string
 }) {
   return (
-    <section aria-label={title}>
+    <section aria-label={title} aria-busy={isLoading}>
       <SectionHeading title={title} action={action} />
       <div className="no-scrollbar flex gap-4 overflow-x-auto pb-2">
-        {isLoading
-          ? Array.from({ length: 6 }).map((_, i) => <MovieCardSkeleton key={i} />)
-          : movies?.map((movie) => <MovieCard key={movie.id} movie={movie} />)}
+        {isLoading ? (
+          Array.from({ length: 6 }).map((_, i) => <MovieCardSkeleton key={i} />)
+        ) : error ? (
+          <ErrorState
+            className="w-full py-6"
+            message={getApiErrorMessage(error, 'Could not load this row.')}
+            onRetry={onRetry}
+          />
+        ) : movies?.length ? (
+          movies.map((movie) => <MovieCard key={movie.id} movie={movie} />)
+        ) : (
+          <p className="py-6 text-sm text-muted-white">{emptyMessage}</p>
+        )}
       </div>
     </section>
   )
 }
 
-/** Vertical grid of MovieCards. */
+/** Vertical grid of MovieCards with loading, empty, and error states. */
 export function MovieGrid({
   movies,
   isLoading,
   emptyMessage = 'Nothing here yet.',
+  error,
+  onRetry,
 }: {
   movies: Movie[] | undefined
   isLoading: boolean
   emptyMessage?: string
+  error?: unknown
+  onRetry?: () => void
 }) {
-  if (!isLoading && !movies?.length) {
-    return <p className="py-16 text-center text-muted-white">{emptyMessage}</p>
+  if (error) {
+    return (
+      <ErrorState
+        message={getApiErrorMessage(error, 'Could not load movies.')}
+        onRetry={onRetry}
+      />
+    )
   }
+
+  if (!isLoading && !movies?.length) {
+    return <p role="status" className="py-16 text-center text-muted-white">{emptyMessage}</p>
+  }
+
   return (
-    <div className="grid grid-cols-2 justify-items-center gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+    <div
+      aria-busy={isLoading}
+      className="grid grid-cols-2 justify-items-center gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5"
+    >
       {isLoading
         ? Array.from({ length: 10 }).map((_, i) => <MovieCardSkeleton key={i} />)
         : movies?.map((movie) => <MovieCard key={movie.id} movie={movie} className="w-full" />)}

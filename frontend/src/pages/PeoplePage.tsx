@@ -1,11 +1,12 @@
 import { Link } from 'react-router-dom'
 import { Users } from 'lucide-react'
-import { Avatar, SectionHeading } from '@/components/ui'
+import { Avatar, ErrorState, SectionHeading } from '@/components/ui'
 import { usePeople } from '@/hooks/usePeople'
+import { getApiErrorMessage } from '@/lib/apiErrors'
 
 /** /people — public index of cast and crew with published credits. */
 export default function PeoplePage() {
-  const { data, isLoading, isError } = usePeople()
+  const { data, isLoading, error, refetch } = usePeople()
   const people = data?.results ?? []
 
   return (
@@ -23,13 +24,20 @@ export default function PeoplePage() {
         </div>
       )}
 
-      {!isLoading && (isError || people.length === 0) && (
+      {error && (
+        <ErrorState
+          message={getApiErrorMessage(error, 'Could not load cast and crew.')}
+          onRetry={refetch}
+        />
+      )}
+
+      {!isLoading && !error && people.length === 0 && (
         <p className="py-16 text-center text-muted-white">
           No cast or crew profiles yet.
         </p>
       )}
 
-      {!isLoading && !isError && people.length > 0 && (
+      {!isLoading && !error && people.length > 0 && (
         <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
           {people.map((person) => (
             <li key={person.id}>

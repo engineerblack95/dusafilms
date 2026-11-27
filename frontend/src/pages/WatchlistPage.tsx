@@ -12,7 +12,7 @@ export default function WatchlistPage() {
   const { user } = useAuthStore()
 
   // ProtectedRoute guarantees auth here
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['watch-later'],
     queryFn: async () => {
       const { data: page } = await api.get<Paginated<WatchLaterEntry>>('/watch-later/')
@@ -21,8 +21,8 @@ export default function WatchlistPage() {
   })
 
   useEffect(() => {
-    if (isError) toast.error('Could not load your watchlist.')
-  }, [isError])
+    if (error) toast.apiError(error, 'Could not load your watchlist.')
+  }, [error])
 
   const movies: Movie[] = data?.results.map((entry) => entry.movie) ?? []
 
@@ -31,9 +31,14 @@ export default function WatchlistPage() {
       <SectionHeading
         title={`Watchlist${user ? ` · ${user.first_name || user.username}` : ''}`}
       />
-      {isError && <p className="text-center text-brand-red">Could not load your watchlist.</p>}
-      <MovieGrid movies={movies} isLoading={isLoading} emptyMessage="Your watchlist is empty — add movies from any title page." />
-      {!isLoading && movies.length === 0 && (
+      <MovieGrid
+        movies={movies}
+        isLoading={isLoading}
+        error={error}
+        onRetry={refetch}
+        emptyMessage="Your watchlist is empty — add movies from any title page."
+      />
+      {!isLoading && !error && movies.length === 0 && (
         <div className="text-center">
           <Button variant="secondary" onClick={() => navigate('/movies')}>
             <Bookmark className="h-4 w-4" aria-hidden /> Browse movies

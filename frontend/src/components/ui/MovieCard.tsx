@@ -23,13 +23,13 @@ export function MovieCard({
     <Link
       to={`/movies/${movie.slug}`}
       className={cn('group block w-40 shrink-0 sm:w-44', className)}
-      aria-label={`Play ${movie.title}`}
+      aria-label={`View details for ${movie.title}`}
     >
       <div className="relative aspect-[2/3] overflow-hidden rounded-lg border border-ink-border bg-ink-surface transition-all duration-200 ease-out group-hover:-translate-y-1 group-hover:border-hint-white/40 group-hover:shadow-red-glow-sm">
         {movie.thumbnail_url ? (
           <img
             src={movie.thumbnail_url}
-            alt={movie.title}
+            alt=""
             loading="lazy"
             className="h-full w-full object-cover transition-transform duration-200 ease-out group-hover:scale-105"
           />

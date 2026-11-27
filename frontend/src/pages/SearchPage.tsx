@@ -24,6 +24,9 @@ export default function SearchPage() {
 
   const data = hasQuery ? fullText.data : catalog.data
   const isLoading = hasQuery ? fullText.isLoading : catalog.isLoading
+  const isError = hasQuery ? fullText.isError : catalog.isError
+  const error = hasQuery ? fullText.error : catalog.error
+  const refetch = hasQuery ? fullText.refetch : catalog.refetch
 
   return (
     <div className="animate-fade-in space-y-6">
@@ -70,7 +73,7 @@ export default function SearchPage() {
         </Select>
       </div>
 
-      {debounced || category ? (
+      {!isError && (debounced || category) ? (
         <p className="text-sm text-hint-white tabular-nums">
           {isLoading
             ? 'Searching…'
@@ -81,6 +84,8 @@ export default function SearchPage() {
       <MovieGrid
         movies={data?.results}
         isLoading={isLoading}
+        error={error}
+        onRetry={refetch}
         emptyMessage={debounced || category ? 'No movies match your search.' : 'Type to search the catalog.'}
       />
     </div>

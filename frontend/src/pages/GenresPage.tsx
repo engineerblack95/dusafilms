@@ -1,10 +1,11 @@
 import { Link, useParams } from 'react-router-dom'
-import { MovieGrid, SectionHeading, Card, CardBody } from '@/components/ui'
+import { ErrorState, MovieGrid, SectionHeading, Card, CardBody } from '@/components/ui'
 import { useMovies, useCategories } from '@/hooks/useMovies'
+import { getApiErrorMessage } from '@/lib/apiErrors'
 
 /** /genres — poster collage cards per genre. */
 export default function GenresPage() {
-  const { data: categories, isLoading } = useCategories()
+  const { data: categories, isLoading, error, refetch } = useCategories()
 
   return (
     <div className="animate-fade-in space-y-6">
@@ -14,6 +15,14 @@ export default function GenresPage() {
           Array.from({ length: 4 }).map((_, i) => (
             <div key={i} className="h-32 animate-pulse rounded-lg bg-ink-elevated" aria-hidden />
           ))}
+        {error && (
+          <div className="col-span-full">
+            <ErrorState
+              message={getApiErrorMessage(error, 'Could not load genres.')}
+              onRetry={refetch}
+            />
+          </div>
+        )}
         {categories?.map((cat) => (
           <Link key={cat.id} to={`/genres/${cat.slug}`} aria-label={`Browse ${cat.name} movies`}>
             <Card interactive className="relative h-32 overflow-hidden">
@@ -30,7 +39,7 @@ export default function GenresPage() {
             </Card>
           </Link>
         ))}
-        {categories?.length === 0 && !isLoading && (
+        {categories?.length === 0 && !isLoading && !error && (
           <p className="col-span-full py-16 text-center text-muted-white">No genres yet.</p>
         )}
       </div>
@@ -41,14 +50,20 @@ export default function GenresPage() {
 /** /genres/:slug — all movies in one genre. */
 export function GenreDetailPage() {
   const { slug } = useParams<{ slug: string }>()
-  const { data, isLoading } = useMovies(slug ? { category__slug: slug } : {})
+  const { data, isLoading, error, refetch } = useMovies(slug ? { category__slug: slug } : {})
 
   const title = data?.results[0]?.category?.name ?? 'Genre'
 
   return (
     <div className="animate-fade-in space-y-6">
       <SectionHeading title={title} />
-      <MovieGrid movies={data?.results} isLoading={isLoading} emptyMessage="No movies in this genre yet." />
+      <MovieGrid
+        movies={data?.results}
+        isLoading={isLoading}
+        error={error}
+        onRetry={refetch}
+        emptyMessage="No movies in this genre yet."
+      />
     </div>
   )
 }

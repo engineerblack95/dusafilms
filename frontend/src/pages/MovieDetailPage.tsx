@@ -3,19 +3,20 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Play, Bookmark, Star, ArrowLeft, Send, Bell, BellOff, Download, Users } from 'lucide-react'
 import {
-  Button, Badge, MovieRow, DetailHeroSkeleton, Avatar, Textarea, Input, Label, toast,
+  Button, Badge, ErrorState, MovieRow, DetailHeroSkeleton, Avatar, Textarea, Input, Label, toast,
 } from '@/components/ui'
 import { api } from '@/api/client'
 import { fetchDownload } from '@/api/movies'
 import { useAuthStore } from '@/store/authStore'
 import { useMovie, useSimilar, useSubscribeCategory, useUnsubscribeCategory } from '@/hooks/useMovies'
+import { getApiErrorMessage } from '@/lib/apiErrors'
 import { formatRating, formatTimeAgo } from '@/lib/utils'
 import type { CastMember, Category, Comment, Paginated } from '@/types'
 
 export default function MovieDetailPage() {
   const { slug } = useParams<{ slug: string }>()
   const navigate = useNavigate()
-  const { data: movie, isLoading, isError } = useMovie(slug)
+  const { data: movie, isLoading, error, refetch } = useMovie(slug)
   const similar = useSimilar(slug)
 
   if (isLoading) {
@@ -27,10 +28,14 @@ export default function MovieDetailPage() {
     )
   }
 
-  if (isError || !movie) {
+  if (error || !movie) {
     return (
       <div className="flex min-h-[50vh] flex-col items-center justify-center gap-4 text-center">
-        <p className="text-2xl font-bold">Movie not found</p>
+        <ErrorState
+          message={getApiErrorMessage(error, 'Movie not found.')}
+          onRetry={error ? refetch : undefined}
+          className="py-0"
+        />
         <Button variant="secondary" onClick={() => navigate('/')}>
           <ArrowLeft className="h-4 w-4" aria-hidden /> Back to Home
         </Button>
@@ -117,7 +122,13 @@ export default function MovieDetailPage() {
       {(() => {
         const more = similar.data && similar.data.length > 0 ? similar.data : (movie.related ?? [])
         return more.length > 0 ? (
-          <MovieRow title="More like this" movies={more} isLoading={similar.isLoading} />
+          <MovieRow
+            title="More like this"
+            movies={more}
+            isLoading={similar.isLoading}
+            error={similar.error}
+            onRetry={similar.refetch}
+          />
         ) : null
       })()}
 
@@ -175,12 +186,12 @@ function WatchlistButton({ slug, title }: { slug: string; title: string }) {
       setInList(data.in_watchlist)
       toast.success(data.detail)
     },
-    onError: () => {
+    onError: (error: unknown) => {
       if (!isAuthenticated || !user) {
         toast.info('Sign in to save movies to your watchlist.')
         navigate('/login')
       } else {
-        toast.error('Could not update your watchlist.')
+        toast.apiError(error, 'Could not update your watchlist.')
       }
     },
   })
@@ -224,7 +235,7 @@ function DownloadButton({
         navigate('/login')
         return
       }
-      toast.error('Download is not available right now.')
+      toast.apiError(error, 'Download is not available right now.')
     },
   })
 
@@ -278,7 +289,7 @@ function CommentsSection({ movieId, slug }: { movieId: number; slug: string }) {
       toast.success('Comment posted.')
       queryClient.invalidateQueries({ queryKey: ['comments', slug] })
     },
-    onError: () => toast.error('Could not post your comment.'),
+    onError: (error: unknown) => toast.apiError(error, 'Could not post your comment.'),
   })
 
   const submit = (e: React.FormEvent) => {
@@ -377,7 +388,7 @@ function GenreChips({ genres }: { genres: Category[] }) {
         setSubscribed((prev) => ({ ...prev, [genre.slug]: data.subscribed }))
         toast.success(data.detail)
       },
-      onError: () => toast.error('Could not update your genre subscription.'),
+      onError: (error: unknown) => toast.apiError(error, 'Could not update your genre subscription.'),
     })
   }
 

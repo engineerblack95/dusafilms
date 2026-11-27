@@ -29,8 +29,8 @@ export default function ForgotPasswordPage() {
     try {
       await requestPasswordReset(values)
       setSent(true)
-    } catch {
-      toast.error('Could not request a reset link right now.')
+    } catch (error) {
+      toast.apiError(error, 'Could not request a reset link right now.')
     }
   }
 

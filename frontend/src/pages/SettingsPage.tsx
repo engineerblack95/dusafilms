@@ -10,6 +10,7 @@ import {
 } from '@/components/ui'
 import { changePassword, updateSettings } from '@/api/auth'
 import { useAuthStore } from '@/store/authStore'
+import { getApiErrorMessage } from '@/lib/apiErrors'
 
 const profileSchema = z.object({
   username: z
@@ -41,9 +42,8 @@ function firstMessage(data: Record<string, unknown>, key: string): string | null
   return null
 }
 
-function serverDetail(data: Record<string, unknown>, fallback: string): string {
-  const detail = data.detail
-  return typeof detail === 'string' ? detail : fallback
+function serverDetail(error: unknown, fallback: string): string {
+  return getApiErrorMessage(error, fallback)
 }
 
 function ProfileForm() {
@@ -101,7 +101,7 @@ function ProfileForm() {
           }
         }
         if (!mapped) {
-          setServerError(serverDetail(data, 'Could not save your settings.'))
+          setServerError(serverDetail(err, 'Could not save your settings.'))
         }
       } else {
         setServerError('Unexpected error. Please try again.')
@@ -182,7 +182,7 @@ function PasswordForm() {
           }
         }
         if (!mapped) {
-          setServerError(serverDetail(data, 'Could not change your password.'))
+          setServerError(serverDetail(err, 'Could not change your password.'))
         }
       } else {
         setServerError('Unexpected error. Please try again.')

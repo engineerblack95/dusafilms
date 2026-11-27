@@ -19,23 +19,45 @@ export default function Home() {
   return (
     <div className="animate-fade-in space-y-10">
       <Hero movie={hero} />
-      {continueMovies && continueMovies.length > 0 && (
+      {(continueMovies && continueMovies.length > 0) || continueWatching.isError ? (
         <MovieRow
           title="Continue Watching"
-          movies={continueMovies}
+          movies={continueMovies ?? []}
           isLoading={continueWatching.isLoading}
+          error={continueWatching.error}
+          onRetry={continueWatching.refetch}
         />
-      )}
-      {featured.data && featured.data.results.length > 0 && (
+      ) : null}
+      {(featured.data && featured.data.results.length > 0) || featured.isError ? (
         <MovieRow
           title="Featured"
-          movies={featured.data.results}
+          movies={featured.data?.results ?? []}
           isLoading={featured.isLoading}
+          error={featured.error}
+          onRetry={featured.refetch}
         />
-      )}
-      <MovieRow title="Trending Now" movies={trending.data?.results} isLoading={trending.isLoading} />
-      <MovieRow title="New Releases" movies={newReleases.data?.results} isLoading={newReleases.isLoading} />
-      <MovieRow title="Top Rated" movies={topRated.data?.results} isLoading={topRated.isLoading} />
+      ) : null}
+      <MovieRow
+        title="Trending Now"
+        movies={trending.data?.results}
+        isLoading={trending.isLoading}
+        error={trending.error}
+        onRetry={trending.refetch}
+      />
+      <MovieRow
+        title="New Releases"
+        movies={newReleases.data?.results}
+        isLoading={newReleases.isLoading}
+        error={newReleases.error}
+        onRetry={newReleases.refetch}
+      />
+      <MovieRow
+        title="Top Rated"
+        movies={topRated.data?.results}
+        isLoading={topRated.isLoading}
+        error={topRated.error}
+        onRetry={topRated.refetch}
+      />
     </div>
   )
 }
@@ -71,8 +93,8 @@ function Hero({ movie }: { movie: ReturnType<typeof pickHero> }) {
     try {
       const { data } = await api.post('/watch-later/', { movie_slug: movie.slug })
       toast.success(data.detail)
-    } catch {
-      toast.error('Could not update your watchlist.')
+    } catch (error) {
+      toast.apiError(error, 'Could not update your watchlist.')
     }
   }
 

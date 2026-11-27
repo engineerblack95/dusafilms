@@ -22,8 +22,8 @@ export default function NotificationsPage() {
     try {
       await update.mutateAsync({ categorySlug, receiveEmails })
       toast.success(receiveEmails ? 'Emails enabled.' : 'Emails paused.')
-    } catch {
-      toast.error('Could not update that preference.')
+    } catch (error) {
+      toast.apiError(error, 'Could not update that preference.')
     }
   }
 
