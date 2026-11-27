@@ -35,9 +35,12 @@ export async function fetchMovieRow(
   return data
 }
 
-/** Postgres full-text search — GET /movies/search/?q= */
-export async function searchMovies(q: string): Promise<Paginated<Movie>> {
-  const { data } = await api.get('/movies/search/', { params: { q } })
+/** Postgres full-text search — GET /movies/search/?q=&category__slug=&ordering= */
+export async function searchMovies(
+  q: string,
+  params: Record<string, string | number> = {},
+): Promise<Paginated<Movie>> {
+  const { data } = await api.get('/movies/search/', { params: { q, ...params } })
   return data
 }
 

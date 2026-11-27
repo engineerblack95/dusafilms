@@ -374,6 +374,8 @@ class MovieViewSet(viewsets.ReadOnlyModelViewSet):
         """Postgres full-text search - GET /api/v1/movies/search/?q=<term>
 
         Weights: title (A) > description (B) > category name (C).
+        Phase 12 additive filters: `category__slug` (or `category`) and
+        `ordering`. Default order stays relevance-first.
         """
         term = (request.query_params.get('q') or '').strip()
         if not term:
@@ -389,8 +391,26 @@ class MovieViewSet(viewsets.ReadOnlyModelViewSet):
             .filter(is_published=True)
             .annotate(rank=SearchRank(vector, SearchQuery(term)))
             .filter(rank__gte=0.01)
-            .order_by('-rank', '-upload_time')
         )
+
+        category_slug = (
+            request.query_params.get('category__slug')
+            or request.query_params.get('category')
+            or ''
+        ).strip()
+        if category_slug:
+            qs = qs.filter(category__slug=category_slug)
+
+        allowed_ordering = {
+            'upload_time', '-upload_time', 'title', '-title',
+            'view_count', '-view_count', 'release_year', '-release_year',
+            'comments_count', '-comments_count',
+        }
+        ordering = (request.query_params.get('ordering') or '').strip()
+        if ordering in allowed_ordering:
+            qs = qs.order_by(ordering, '-upload_time')
+        else:
+            qs = qs.order_by('-rank', '-upload_time')
         return self._paginated(qs)
 
     @action(detail=False, methods=['get'],

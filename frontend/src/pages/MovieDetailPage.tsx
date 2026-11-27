@@ -45,9 +45,9 @@ export default function MovieDetailPage() {
       {/* Backdrop */}
       <div className="relative -mx-4 -mt-8 overflow-hidden sm:-mx-6">
         <div className="relative aspect-[16/9] max-h-[460px] w-full bg-ink-surface">
-          {(movie.backdrop_url ?? movie.thumbnail_url) && (
+          {(movie.hero_url ?? movie.backdrop_url ?? movie.thumbnail_url) && (
             <img
-              src={movie.backdrop_url ?? movie.thumbnail_url ?? ''}
+              src={movie.hero_url ?? movie.backdrop_url ?? movie.thumbnail_url ?? ''}
               alt=""
               className="h-full w-full object-cover object-top"
             />

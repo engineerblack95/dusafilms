@@ -50,12 +50,15 @@ export function useMovie(slug: string | undefined) {
   })
 }
 
-/** Postgres full-text search (title/description/category). */
-export function useFullTextSearch(q: string) {
+/** Postgres full-text search (title/description/category) with additive filters. */
+export function useFullTextSearch(
+  q: string,
+  filters: Record<string, string | number> = {},
+) {
   const term = q.trim()
   return useQuery({
-    queryKey: ['movie-search', term],
-    queryFn: () => searchMovies(term),
+    queryKey: ['movie-search', term, filters],
+    queryFn: () => searchMovies(term, filters),
     enabled: term.length > 0,
     staleTime: 60_000,
   })

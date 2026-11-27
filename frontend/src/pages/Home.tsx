@@ -78,11 +78,11 @@ function Hero({ movie }: { movie: ReturnType<typeof pickHero> }) {
 
   return (
     <section className="relative overflow-hidden rounded-lg" aria-label="Featured movie">
-      {/* Backdrop (thumbnail is the widest art available; TODO: dedicated backdrops) */}
+      {/* Phase 12: dedicated backdrop with thumbnail fallback via hero_url */}
       <div className="relative aspect-[16/9] max-h-[520px] w-full overflow-hidden bg-ink-surface sm:aspect-video">
-        {movie.thumbnail_url && (
+        {movie.hero_url && (
           <img
-            src={movie.thumbnail_url}
+            src={movie.hero_url}
             alt=""
             className="h-full w-full object-cover object-top"
           />

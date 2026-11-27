@@ -1,21 +1,29 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Search as SearchIcon } from 'lucide-react'
 import { Input, Select, MovieGrid, SectionHeading } from '@/components/ui'
-import { useMovies, useCategories } from '@/hooks/useMovies'
+import { useMovies, useCategories, useFullTextSearch } from '@/hooks/useMovies'
 import { useDebounce } from '@/hooks/useDebounce'
 
 export default function SearchPage() {
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('')
-  const [ordering, setOrdering] = useState('-upload_time')
+  const [ordering, setOrdering] = useState('')
   const debounced = useDebounce(query, 400)
 
-  const { data, isLoading } = useMovies({
-    ...(debounced ? { search: debounced } : {}),
+  // Same additive filters work for both modes: full-text when a term is
+  // present, plain catalog browsing when only filters are selected.
+  const filters = useMemo(() => ({
     ...(category ? { category__slug: category } : {}),
     ...(ordering ? { ordering } : {}),
-  })
+  }), [category, ordering])
+
+  const hasQuery = debounced.trim().length > 0
+  const fullText = useFullTextSearch(debounced, filters)
+  const catalog = useMovies(filters)
   const { data: categories } = useCategories()
+
+  const data = hasQuery ? fullText.data : catalog.data
+  const isLoading = hasQuery ? fullText.isLoading : catalog.isLoading
 
   return (
     <div className="animate-fade-in space-y-6">
@@ -31,7 +39,7 @@ export default function SearchPage() {
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search movies by title or description…"
+            placeholder="Search titles, descriptions, and genres…"
             aria-label="Search movies"
             className="pl-11"
             autoFocus
@@ -54,6 +62,7 @@ export default function SearchPage() {
           aria-label="Sort results"
           className="sm:w-48"
         >
+          <option value="">Relevance</option>
           <option value="-upload_time">Newest first</option>
           <option value="upload_time">Oldest first</option>
           <option value="title">Title A–Z</option>
@@ -63,7 +72,9 @@ export default function SearchPage() {
 
       {debounced || category ? (
         <p className="text-sm text-hint-white tabular-nums">
-          {isLoading ? 'Searching…' : `${data?.count ?? 0} result(s)`}
+          {isLoading
+            ? 'Searching…'
+            : `${data?.count ?? 0} result(s)${hasQuery ? ' from full-text search' : ''}`}
         </p>
       ) : null}
 

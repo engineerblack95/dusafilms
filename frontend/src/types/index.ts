@@ -67,6 +67,8 @@ export interface Movie {
   comments_count: number
   // Phase 1 additive fields (list serializer)
   backdrop_url?: string | null
+  /** Phase 12: backdrop first, thumbnail fallback — the preferred hero image. */
+  hero_url?: string | null
   duration_seconds?: number
   release_year?: number | null
   maturity_rating?: string

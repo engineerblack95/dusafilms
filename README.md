@@ -68,6 +68,7 @@ used by Render uptime monitoring.
 | Endpoint | Methods | Auth |
 |---|---|---|
 | `movies/`, `movies/{slug}/`, `movies/trending|new_releases|top_rated/` | GET | public |
+| `movies/search/?q=` · `movies/search/?q=&category__slug=&ordering=` | GET | public |
 | `categories/` | GET | public |
 | `people/` · `people/{slug}/` | GET | public |
 | `comments/?movie={slug}` · `comments/` | GET · POST | public · guest or user |
@@ -90,6 +91,14 @@ Password reset links are signed with Django's token generator, emailed to the
 address on file, and point at `FRONTEND_URL/reset-password`. They stop working
 once the password changes. The request endpoint always returns the same
 message, so accounts cannot be enumerated via the API.
+
+Movie list/detail payloads include an additive `hero_url` alias: the dedicated
+`backdrop` when present, otherwise the `thumbnail`. The existing `backdrop_url`
+and `thumbnail_url` fields are unchanged.
+
+`GET /api/v1/movies/search/?q=` remains Postgres full-text and relevance-ranked.
+It now also accepts optional `category__slug` (alias `category`) and a
+whitelisted `ordering` value; existing `q`-only callers see the same shape.
 
 `GET /api/v1/movies/{slug}/` includes a `cast` array of real person credits
 (`person_id`, `id`, `slug`, `name`, `role`, `character`, `order`, `photo_url`).

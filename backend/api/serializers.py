@@ -48,6 +48,7 @@ class MovieListSerializer(serializers.ModelSerializer):
     category = CategorySerializer(read_only=True)
     thumbnail_url = serializers.SerializerMethodField()
     backdrop_url = serializers.SerializerMethodField()
+    hero_url = serializers.SerializerMethodField()
     time_ago = serializers.SerializerMethodField()
     genres = serializers.SerializerMethodField()
     categories = serializers.SerializerMethodField()
@@ -61,6 +62,8 @@ class MovieListSerializer(serializers.ModelSerializer):
             'average_rating', 'ratings_count', 'comments_count',
             # Phase 1 additions
             'backdrop_url', 'duration_seconds', 'release_year',
+            # Phase 12: single hero image alias (backdrop -> thumbnail fallback)
+            'hero_url',
             'maturity_rating', 'language', 'country', 'view_count',
             'is_featured', 'is_published', 'genres', 'categories',
             'cloudinary_ready',
@@ -77,6 +80,10 @@ class MovieListSerializer(serializers.ModelSerializer):
             return obj.backdrop.url if obj.backdrop else None
         except Exception:
             return None
+
+    def get_hero_url(self, obj):
+        """Phase 12: dedicated backdrop when present, thumbnail as fallback."""
+        return self.get_backdrop_url(obj) or self.get_thumbnail_url(obj)
 
     def get_time_ago(self, obj):
         return _clean_time_ago(obj.time_ago)
