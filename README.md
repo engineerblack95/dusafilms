@@ -121,6 +121,12 @@ error text is intentionally omitted. `GET /api/v1/notifications/preferences/`
 lists followed genres with `receive_emails`; `PATCH` accepts `{category_slug,
 receive_emails}`. Existing category subscribe/unsubscribe endpoints are unchanged.
 
+New-movie emails are queued after the database transaction commits. They fire
+when a published movie is added or first becomes published, honor each follow's
+`receive_emails` flag, skip blank addresses, and suppress duplicates using the
+existing delivery log. Watch/manage links use `FRONTEND_URL`; no deployed host
+is hard-coded.
+
 `movies/` supports `search`, `category__slug`, `genres__slug`, `release_year`,
 `language`, `maturity_rating`, `ordering`, and `page` for the catalog grid.
 
@@ -136,7 +142,8 @@ Rate limits: anonymous 30 req/min, authenticated 120 req/min
    - start: `gunicorn dusa.wsgi:application`
    - health check path: `/health`
    - required env vars: `DATABASE_URL` (from DB), `DJANGO_SECRET_KEY` (generated),
-     `DEBUG=False`, `BREVO_API_KEY`, `DEFAULT_FROM_EMAIL`, `CLOUDINARY_URL`,
+     `DEBUG=False`, `BREVO_API_KEY`, `DEFAULT_FROM_EMAIL`, `FRONTEND_URL`,
+     `CLOUDINARY_URL`,
      `CORS_ALLOWED_ORIGINS=https://<your-frontend-url>.onrender.com`
 3. **Static site** — root dir `frontend/`:
    - build: `npm ci && npm run build`, publish path `dist`
@@ -147,6 +154,7 @@ Rate limits: anonymous 30 req/min, authenticated 120 req/min
 
 **Deploy checklist:**
 - [ ] Set `CORS_ALLOWED_ORIGINS` on the backend to the deployed frontend URL
+- [ ] Set `FRONTEND_URL` on the backend to the deployed frontend origin (emails use it)
 - [ ] Set `VITE_API_URL` on the frontend to the deployed backend URL
 - [ ] Verify `/health` returns `{"status": "ok", "database": true}`
 - [ ] Create a real admin via `python manage.py createsuperuser` in the Render shell
