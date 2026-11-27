@@ -8,6 +8,7 @@ import {
   History,
   Search,
   User,
+  Users,
   LogIn,
   X,
   Shield,
@@ -26,6 +27,7 @@ const drawerNav = [
   { to: '/watchlist', label: 'Watchlist', icon: Bookmark },
   { to: '/continue-watching', label: 'Continue Watching', icon: History },
   { to: '/search', label: 'Search', icon: Search },
+  { to: '/people', label: 'People', icon: Users },
 ]
 
 /** Mobile (< md) slide-in navigation drawer. */

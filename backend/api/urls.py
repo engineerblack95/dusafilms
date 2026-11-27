@@ -7,6 +7,7 @@ from . import views
 router = DefaultRouter()
 router.register('categories', views.CategoryViewSet, basename='category')
 router.register('movies', views.MovieViewSet, basename='movie')
+router.register('people', views.PersonViewSet, basename='person')
 router.register('comments', views.CommentViewSet, basename='comment')
 router.register('watch-later', views.WatchLaterViewSet, basename='watch-later')
 router.register('ratings', views.RatingViewSet, basename='rating')

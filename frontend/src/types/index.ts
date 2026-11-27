@@ -25,6 +25,33 @@ export interface CastMember {
   photo_url: string | null
 }
 
+/** Phase 8: public person record from GET /people/. */
+export interface PersonSummary {
+  id: number
+  slug: string
+  name: string
+  photo_url: string | null
+}
+
+/** Phase 8: one published movie credit on a person profile. */
+export interface PersonCredit {
+  movie_id: number
+  slug: string
+  title: string
+  thumbnail_url: string | null
+  /** Display role: the character when present, otherwise the job. */
+  role: string
+  job: string
+  character: string
+  order: number
+}
+
+/** Phase 8: GET /people/{slug}/ — profile with published credits. */
+export interface PersonDetail extends PersonSummary {
+  bio: string
+  credits: PersonCredit[]
+}
+
 export interface Movie {
   id: number
   title: string

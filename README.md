@@ -69,6 +69,7 @@ used by Render uptime monitoring.
 |---|---|---|
 | `movies/`, `movies/{slug}/`, `movies/trending|new_releases|top_rated/` | GET | public |
 | `categories/` | GET | public |
+| `people/` · `people/{slug}/` | GET | public |
 | `comments/?movie={slug}` · `comments/` | GET · POST | public · guest or user |
 | `auth/register/` · `auth/token/` · `auth/token/refresh/` · `auth/me/` | POST/GET | public · JWT |
 | `watch-later/` | GET/POST toggle | JWT |
@@ -92,6 +93,11 @@ message, so accounts cannot be enumerated via the API.
 (`person_id`, `id`, `slug`, `name`, `role`, `character`, `order`, `photo_url`).
 List payloads stay lightweight and omit it. Cast/crew are managed in Django
 Admin through `Person` records and inline credits on each movie.
+
+`GET /api/v1/people/` lists people with published credits; `GET /api/v1/people/{slug}/`
+adds `bio` and a `credits` array (`movie_id`, `slug`, `title`, `thumbnail_url`,
+`role`, `job`, `character`, `order`). Credits on unpublished movies are hidden.
+Movie cast cards link to these profiles, which are also listed in the sidebar.
 
 `movies/` supports `search`, `category__slug`, `genres__slug`, `release_year`,
 `language`, `maturity_rating`, `ordering`, and `page` for the catalog grid.
@@ -136,7 +142,7 @@ Rate limits: anonymous 30 req/min, authenticated 120 req/min
 - **Playback** — HLS and signed downloads are served from Cloudinary with a
   baked watermark. DRM and per-title encryption are still absent.
 - `/premium` is still a styled placeholder.
-- Cast/crew are admin-managed and shown on movie details; person profile pages don't exist yet.
+- Cast/crew are admin-managed; profiles exist but bios/photos depend on admin-entered data.
 - Thumbnails double as hero backdrops; dedicated backdrop art would look better.
 - Search is DRF `SearchFilter` (title/description contains) — fine at small
   scale, Postgres full-text search would scale better.

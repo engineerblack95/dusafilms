@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Play, Bookmark, Star, ArrowLeft, Send, Bell, BellOff, Download, Users } from 'lucide-react'
 import {
@@ -142,11 +142,17 @@ function CastSection({ cast }: { cast: CastMember[] }) {
             key={member.person_id}
             className="flex w-32 shrink-0 flex-col items-center gap-2 text-center"
           >
-            <Avatar src={member.photo_url} name={member.name} size="lg" />
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-pure-white">{member.name}</p>
-              <p className="text-xs text-hint-white">{member.role}</p>
-            </div>
+            <Link
+              to={`/people/${member.slug}`}
+              aria-label={`View ${member.name}'s profile`}
+              className="flex flex-col items-center gap-2 transition hover:opacity-80"
+            >
+              <Avatar src={member.photo_url} name={member.name} size="lg" />
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-pure-white">{member.name}</p>
+                <p className="text-xs text-hint-white">{member.role}</p>
+              </div>
+            </Link>
           </li>
         ))}
       </ul>

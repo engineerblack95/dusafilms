@@ -5,6 +5,8 @@ import { Toaster } from '@/components/ui'
 import { ProtectedRoute } from '@/components/ProtectedRoute'
 import Home from '@/pages/Home'
 import MovieDetailPage from '@/pages/MovieDetailPage'
+import PeoplePage from '@/pages/PeoplePage'
+import PersonDetailPage from '@/pages/PersonDetailPage'
 import SearchPage from '@/pages/SearchPage'
 import GenresPage, { GenreDetailPage } from '@/pages/GenresPage'
 import WatchlistPage from '@/pages/WatchlistPage'
@@ -82,6 +84,8 @@ export default function App() {
           {/* Public */}
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/people" element={<PeoplePage />} />
+          <Route path="/people/:slug" element={<PersonDetailPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           {/* Remaining placeholder */}

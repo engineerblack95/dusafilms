@@ -123,6 +123,59 @@ class CastCreditSerializer(serializers.ModelSerializer):
             return None
 
 
+class PersonListSerializer(serializers.ModelSerializer):
+    """Lightweight public person record for the people index."""
+    photo_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Person
+        fields = ['id', 'slug', 'name', 'photo_url']
+
+    def get_photo_url(self, obj):
+        try:
+            return obj.photo.url if obj.photo else None
+        except Exception:
+            return None
+
+
+class PersonCreditSerializer(serializers.ModelSerializer):
+    """A person's credit with the movie summary needed for profile pages."""
+    movie_id = serializers.IntegerField(source='movie.id', read_only=True)
+    slug = serializers.CharField(source='movie.slug', read_only=True)
+    title = serializers.CharField(source='movie.title', read_only=True)
+    thumbnail_url = serializers.SerializerMethodField()
+    role = serializers.SerializerMethodField()
+    job = serializers.CharField(source='role', read_only=True)
+
+    class Meta:
+        model = CastCredit
+        fields = [
+            'movie_id', 'slug', 'title', 'thumbnail_url',
+            'role', 'job', 'character', 'order',
+        ]
+
+    def get_role(self, obj):
+        return obj.character or obj.role
+
+    def get_thumbnail_url(self, obj):
+        try:
+            return obj.movie.thumbnail.url if obj.movie.thumbnail else None
+        except Exception:
+            return None
+
+
+class PersonDetailSerializer(PersonListSerializer):
+    """Full person profile: bio plus published movie credits."""
+    bio = serializers.CharField(read_only=True)
+    credits = serializers.SerializerMethodField()
+
+    class Meta(PersonListSerializer.Meta):
+        fields = PersonListSerializer.Meta.fields + ['bio', 'credits']
+
+    def get_credits(self, obj):
+        return PersonCreditSerializer(obj.credits.all(), many=True).data
+
+
 class MovieDetailSerializer(MovieListSerializer):
     """Full serializer for the movie detail page."""
     # Legacy field kept for API compatibility; the UI must use the signed

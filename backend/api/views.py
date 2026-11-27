@@ -14,7 +14,7 @@ import cloudinary.uploader
 import cloudinary.utils
 from django.conf import settings
 from django.contrib.postgres.search import SearchVector, SearchQuery, SearchRank
-from django.db.models import Avg, Count, F, Q
+from django.db.models import Avg, Count, F, Prefetch, Q
 from django.utils import timezone
 from django.utils.text import slugify
 from rest_framework import viewsets, generics, status, filters
@@ -27,12 +27,14 @@ from django_filters.rest_framework import DjangoFilterBackend
 from movies.models import (
     Category, Movie, Comment, WatchLater, MovieRating,
     WatchProgress, WatchedMovie, TeamMember, UserCategoryFollow,
+    Person, CastCredit,
 )
 from announcements.models import Announcement
 from contact.models import ContactMessage
 
 from .serializers import (
     CategorySerializer, MovieListSerializer, MovieDetailSerializer,
+    PersonListSerializer, PersonDetailSerializer,
     CommentSerializer, WatchLaterSerializer, MovieRatingSerializer,
     WatchProgressSerializer, ContinueWatchingSerializer,
     WatchedMovieSerializer, AnnouncementSerializer,
@@ -214,6 +216,35 @@ class CategoryViewSet(viewsets.ReadOnlyModelViewSet):
         )
         return Response({'followers_count': category.followers_count,
                          'following': bool(following)})
+
+
+class PersonViewSet(viewsets.ReadOnlyModelViewSet):
+    """GET /api/v1/people/ and GET /api/v1/people/{slug}/ (public)."""
+
+    serializer_class = PersonListSerializer
+    lookup_field = 'slug'
+    filter_backends = [filters.SearchFilter, filters.OrderingFilter]
+    search_fields = ['name']
+    ordering_fields = ['name', 'created_at']
+    ordering = ['name']
+
+    def get_queryset(self):
+        # Only people credited in the public catalogue get a profile, and only
+        # credits on published movies are returned. Unpublished titles stay
+        # hidden exactly as they do in MovieViewSet.
+        published_credits = CastCredit.objects.filter(
+            movie__is_published=True,
+        ).select_related('movie').order_by('order', 'id')
+        return (
+            Person.objects.filter(credits__movie__is_published=True)
+            .distinct()
+            .prefetch_related(Prefetch('credits', queryset=published_credits))
+        )
+
+    def get_serializer_class(self):
+        if self.action == 'retrieve':
+            return PersonDetailSerializer
+        return PersonListSerializer
 
 
 class MovieViewSet(viewsets.ReadOnlyModelViewSet):
