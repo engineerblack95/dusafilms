@@ -20,7 +20,7 @@ import NotFound from '@/pages/NotFound'
 import MoviesPage from '@/pages/MoviesPage'
 import SettingsPage from '@/pages/SettingsPage'
 import NotificationsPage from '@/pages/NotificationsPage'
-import { PremiumPage } from '@/pages/Placeholders'
+import PremiumPage from '@/pages/PremiumPage'
 
 // hls.js is heavy; keep it out of the initial bundle until /watch is opened.
 const WatchPage = lazy(() => import('@/pages/WatchPage'))
@@ -97,7 +97,6 @@ export default function App() {
           <Route path="/people/:slug" element={<PersonDetailPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
-          {/* Remaining placeholder */}
           <Route path="/movies" element={<MoviesPage />} />
           <Route path="/premium" element={<PremiumPage />} />
           <Route path="*" element={<NotFound />} />

@@ -148,7 +148,7 @@ Rate limits: anonymous 30 req/min, authenticated 120 req/min
 
 - **Playback** — HLS and signed downloads are served from Cloudinary with a
   baked watermark. DRM and per-title encryption are still absent.
-- `/premium` is still a styled placeholder.
+- Premium billing and entitlements are not implemented; `/premium` is an informational page that separates features available today from planned perks.
 - Cast/crew are admin-managed; profiles exist but bios/photos depend on admin-entered data.
 - Thumbnails double as hero backdrops; dedicated backdrop art would look better.
 - Search is DRF `SearchFilter` (title/description contains) — fine at small

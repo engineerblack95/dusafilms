@@ -106,7 +106,7 @@ export function Sidebar() {
             <span className="text-xs leading-tight text-muted-white">
               <strong className="text-white">Go Premium</strong>
               <br />
-              4K, downloads, no ads
+              See planned perks
             </span>
           </Link>
         )}
