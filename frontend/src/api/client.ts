@@ -16,26 +16,25 @@ export const api = axios.create({
 export const adminUrl = `${String(api.defaults.baseURL ?? '').replace(/\/api\/v1\/?$/, '')}/admin/`
 
 const ACCESS_KEY = 'dusa_access_token'
-const REFRESH_KEY = 'dusa_refresh_token'
+const LEGACY_REFRESH_KEY = 'dusa_refresh_token'
 
-// NOTE (security tradeoff): tokens are stored in localStorage for simplicity
-// at this stage. XSS risk exists; plan to move refresh token to an httpOnly
-// cookie in a later hardening pass.
+/**
+ * Phase 11: only the short-lived access token stays in localStorage.
+ * The long-lived refresh token lives in an httpOnly cookie set by the API.
+ */
+export const COOKIE_AUTH_HEADERS: Record<string, string> = { 'X-Cookie-Auth': 'true' }
 
 export const tokenStorage = {
   get access(): string | null {
     return localStorage.getItem(ACCESS_KEY)
   },
-  get refresh(): string | null {
-    return localStorage.getItem(REFRESH_KEY)
-  },
-  set(access: string, refresh: string) {
+  set(access: string) {
     localStorage.setItem(ACCESS_KEY, access)
-    localStorage.setItem(REFRESH_KEY, refresh)
+    localStorage.removeItem(LEGACY_REFRESH_KEY)
   },
   clear() {
     localStorage.removeItem(ACCESS_KEY)
-    localStorage.removeItem(REFRESH_KEY)
+    localStorage.removeItem(LEGACY_REFRESH_KEY)
   },
 }
 
@@ -46,24 +45,32 @@ api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   return config
 })
 
-// Auto-refresh on 401, then retry the original request once
+// Auto-refresh on 401 via the httpOnly cookie, then retry the original request once
 api.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
-    const original = error.config as InternalAxiosRequestConfig & { _retried?: boolean }
-    if (error.response?.status === 401 && !original._retried && tokenStorage.refresh) {
-      original._retried = true
-      try {
-        const { data } = await axios.post(
-          `${api.defaults.baseURL}/auth/token/refresh/`,
-          { refresh: tokenStorage.refresh },
-        )
-        tokenStorage.set(data.access, data.refresh ?? tokenStorage.refresh)
-        original.headers.Authorization = `Bearer ${data.access}`
-        return api(original)
-      } catch {
-        tokenStorage.clear()
-      }
+    const original = error.config as InternalAxiosRequestConfig & { _cookieRetried?: boolean }
+    if (!original || original._cookieRetried || error.response?.status !== 401) {
+      return Promise.reject(error)
+    }
+
+    const url = original.url ?? ''
+    if (url.includes('/auth/token/') || url.includes('/auth/register/')) {
+      return Promise.reject(error)
+    }
+
+    original._cookieRetried = true
+    try {
+      const { data } = await axios.post<{ access: string }>(
+        `${String(api.defaults.baseURL ?? '')}/auth/token/cookie/refresh/`,
+        {},
+        { withCredentials: true, headers: COOKIE_AUTH_HEADERS },
+      )
+      tokenStorage.set(data.access)
+      original.headers.Authorization = `Bearer ${data.access}`
+      return api(original)
+    } catch {
+      tokenStorage.clear()
     }
     return Promise.reject(error)
   },

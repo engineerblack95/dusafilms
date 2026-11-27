@@ -3,6 +3,7 @@ from datetime import timedelta
 from pathlib import Path
 from dotenv import load_dotenv
 import dj_database_url
+from corsheaders.defaults import default_headers
 
 # ==================================================
 # BASE DIRECTORY
@@ -348,4 +349,6 @@ elif DEBUG:
     ]
 # In production without CORS_ALLOWED_ORIGINS set, CORS stays disabled
 # (same-origin), matching the current template-based site.
+CORS_ALLOW_CREDENTIALS = True
+CORS_ALLOW_HEADERS = (*default_headers, 'x-cookie-auth')
 

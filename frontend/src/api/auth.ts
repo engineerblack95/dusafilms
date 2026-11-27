@@ -1,4 +1,4 @@
-import { api, tokenStorage } from './client'
+import { api, tokenStorage, COOKIE_AUTH_HEADERS } from './client'
 import type {
   PasswordChangePayload,
   PasswordResetConfirmPayload,
@@ -9,14 +9,24 @@ import type {
 
 /**
  * Auth endpoints (JWT, SimpleJWT on the backend):
- *   POST /auth/token/      { username, password } -> { access, refresh }
- *   POST /auth/register/   { username, email, password, ... } -> user
- *   GET  /auth/me/         -> current user (requires access token)
+ *   POST /auth/token/cookie/       { username, password } -> { access } + httpOnly cookie
+ *   POST /auth/token/cookie/refresh/                     -> { access }
+ *   POST /auth/token/cookie/logout/                      -> clears cookie
+ *   POST /auth/register/           { username, email, password, ... } -> user
+ *   GET  /auth/me/                 -> current user (requires access token)
  */
-
-export interface TokenResponse {
+export interface AccessTokenResponse {
   access: string
-  refresh: string
+}
+
+/** Legacy token shape is still accepted by existing callers. */
+export interface TokenResponse extends AccessTokenResponse {
+  refresh?: string
+}
+
+const cookieOptions = {
+  withCredentials: true,
+  headers: COOKIE_AUTH_HEADERS,
 }
 
 export async function fetchMe(): Promise<User> {
@@ -45,13 +55,18 @@ export async function confirmPasswordReset(payload: PasswordResetConfirmPayload)
   await api.post('/auth/password/reset/confirm/', payload)
 }
 
-/** Exchange credentials for tokens, then hydrate the user object. */
-export async function login(username: string, password: string): Promise<{ tokens: TokenResponse; user: User }> {
-  const { data: tokens } = await api.post<TokenResponse>('/auth/token/', { username, password })
-  // /me/ is unauthenticated via plain axios? No — use `api` so the
-  // just-obtained access token is attached by the request interceptor.
-  const user = await fetchMeWithToken(tokens.access)
-  return { tokens, user }
+/** Exchange credentials for an access token; the refresh token stays httpOnly. */
+export async function login(username: string, password: string): Promise<{ tokens: AccessTokenResponse; user: User }> {
+  const { data } = await api.post<AccessTokenResponse>(
+    '/auth/token/cookie/',
+    { username, password },
+    {
+      withCredentials: true,
+      headers: { ...COOKIE_AUTH_HEADERS, 'Content-Type': 'application/json' },
+    },
+  )
+  const user = await fetchMeWithToken(data.access)
+  return { tokens: { access: data.access }, user }
 }
 
 async function fetchMeWithToken(access: string): Promise<User> {
@@ -68,19 +83,28 @@ export async function register(payload: {
   password: string
   first_name?: string
   last_name?: string
-}): Promise<{ tokens: TokenResponse; user: User }> {
+}): Promise<{ tokens: AccessTokenResponse; user: User }> {
   await api.post('/auth/register/', payload)
   // Backend returns the created user but no tokens — log straight in.
   return login(payload.username, payload.password)
 }
 
-/** Refresh-only axios call (no retry interceptor) — used by the store's hydrate. */
-export async function refreshAccessToken(refresh: string): Promise<TokenResponse> {
-  const { data } = await api.post<TokenResponse>('/auth/token/refresh/', { refresh })
+/** Cookie-only refresh — no refresh token is read from JavaScript. */
+export async function refreshAccessToken(): Promise<AccessTokenResponse> {
+  const { data } = await api.post<AccessTokenResponse>(
+    '/auth/token/cookie/refresh/',
+    {},
+    cookieOptions,
+  )
   return data
 }
 
-/** Sign out everywhere this device can reach: just drop local tokens. */
+/** Clear the httpOnly refresh cookie on sign-out. */
+export async function logoutCookie(): Promise<void> {
+  await api.post('/auth/token/cookie/logout/', {}, cookieOptions)
+}
+
+/** Drop any locally stored tokens (including legacy refresh keys). */
 export function clearLocalSession() {
   tokenStorage.clear()
 }

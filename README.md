@@ -72,6 +72,7 @@ used by Render uptime monitoring.
 | `people/` · `people/{slug}/` | GET | public |
 | `comments/?movie={slug}` · `comments/` | GET · POST | public · guest or user |
 | `auth/register/` · `auth/token/` · `auth/token/refresh/` · `auth/me/` | POST/GET | public · JWT |
+| `auth/token/cookie/` · `auth/token/cookie/refresh/` · `auth/token/cookie/logout/` | POST | public · cookie |
 | `watch-later/` | GET/POST toggle | JWT |
 | `ratings/` | GET/POST upsert | JWT |
 | `progress/` | GET/POST/PATCH upsert | JWT |
@@ -138,9 +139,10 @@ Rate limits: anonymous 30 req/min, authenticated 120 req/min
 
 ## Security notes / tradeoffs
 
-- JWT access + refresh tokens are stored in `localStorage` for simplicity.
-  XSS risk exists; moving the refresh token to an httpOnly cookie is a
-  documented hardening pass (see `frontend/src/api/client.ts`).
+- Access tokens remain in `localStorage` for fast hydration; the 30-day refresh
+  token now lives in an httpOnly cookie via `/auth/token/cookie/`. Legacy token
+  routes remain unchanged. Logout clears the cookie, but server-side blacklisting
+  is not enabled, so a copied cookie stays valid until it expires.
 - `SECURE_CONTENT_TYPE_NOSNIFF` is disabled because the legacy HTML site
   streams video; revisit when video moves fully to object storage/HLS.
 

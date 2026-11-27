@@ -1,24 +1,24 @@
 import { create } from 'zustand'
 import type { User } from '@/types'
 import { tokenStorage } from '@/api/client'
-import { fetchMe } from '@/api/auth'
+import { fetchMe, logoutCookie, refreshAccessToken } from '@/api/auth'
 
 /**
  * Global auth state.
- * - `hydrate()` runs once on app load: if a token pair exists, it tries
- *   /auth/me/ (the axios interceptor auto-refreshes on 401 first).
- *   On total failure the session is cleared.
+ * - `hydrate()` runs once on app load: if an access token exists it is checked
+ *   with /auth/me/; a 401 triggers the axios interceptor's cookie refresh.
+ *   If no access token exists, try the httpOnly cookie first.
  * - `hydrated` gates ProtectedRoute so we never redirect a returning
- *   user to /login before their token has been checked.
+ *   user to /login before their session has been checked.
  */
 interface AuthState {
   user: User | null
   isAuthenticated: boolean
-  /** True once the initial token check has completed (success or failure). */
+  /** True once the initial session check has completed (success or failure). */
   hydrated: boolean
   hydrate: () => Promise<void>
   setUser: (user: User | null) => void
-  loginWithTokens: (access: string, refresh: string, user: User) => void
+  loginWithToken: (access: string, user: User) => void
   logout: () => void
 }
 
@@ -28,15 +28,14 @@ export const useAuthStore = create<AuthState>((set) => ({
   hydrated: false,
 
   hydrate: async () => {
-    if (!tokenStorage.access && !tokenStorage.refresh) {
-      set({ hydrated: true })
-      return
-    }
     try {
+      if (!tokenStorage.access) {
+        const { access } = await refreshAccessToken()
+        tokenStorage.set(access)
+      }
       const user = await fetchMe()
       set({ user, isAuthenticated: true, hydrated: true })
     } catch {
-      // Interceptor already tried refreshing; refresh is dead too.
       tokenStorage.clear()
       set({ user: null, isAuthenticated: false, hydrated: true })
     }
@@ -44,12 +43,13 @@ export const useAuthStore = create<AuthState>((set) => ({
 
   setUser: (user) => set({ user, isAuthenticated: !!user }),
 
-  loginWithTokens: (access, refresh, user) => {
-    tokenStorage.set(access, refresh)
+  loginWithToken: (access, user) => {
+    tokenStorage.set(access)
     set({ user, isAuthenticated: true, hydrated: true })
   },
 
   logout: () => {
+    void logoutCookie().catch(() => {})
     tokenStorage.clear()
     set({ user: null, isAuthenticated: false, hydrated: true })
   },

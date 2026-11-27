@@ -20,6 +20,19 @@ auth_urls = [
     path('register/', views.RegisterView.as_view(), name='auth-register'),
     path('token/', TokenObtainPairView.as_view(), name='auth-token'),
     path('token/refresh/', TokenRefreshView.as_view(), name='auth-token-refresh'),
+    # Phase 11: additive httpOnly refresh-cookie flow. Legacy token routes above
+    # keep their exact request/response contract for existing clients.
+    path('token/cookie/', views.CookieTokenObtainPairView.as_view(), name='auth-token-cookie'),
+    path(
+        'token/cookie/refresh/',
+        views.CookieTokenRefreshView.as_view(),
+        name='auth-token-cookie-refresh',
+    ),
+    path(
+        'token/cookie/logout/',
+        views.CookieLogoutView.as_view(),
+        name='auth-token-cookie-logout',
+    ),
     path('me/', views.MeView.as_view(), name='auth-me'),
     # Phase 5: additive self-service settings routes. Separate paths keep the
     # existing GET /me/ response and method set unchanged.

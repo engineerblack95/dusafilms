@@ -32,7 +32,7 @@ type FormValues = z.infer<typeof schema>
 export default function RegisterPage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { isAuthenticated, hydrated, loginWithTokens } = useAuthStore()
+  const { isAuthenticated, hydrated, loginWithToken } = useAuthStore()
   const [showPassword, setShowPassword] = useState(false)
   const [serverError, setServerError] = useState<string | null>(null)
 
@@ -60,7 +60,7 @@ export default function RegisterPage() {
         first_name: values.first_name || undefined,
         last_name: values.last_name || undefined,
       })
-      loginWithTokens(tokens.access, tokens.refresh, user)
+      loginWithToken(tokens.access, user)
       toast.success(`Welcome to Dusafilms, ${user.first_name || user.username}!`)
       navigate(from, { replace: true })
     } catch (err) {

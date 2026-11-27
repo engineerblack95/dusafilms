@@ -19,7 +19,7 @@ type FormValues = z.infer<typeof schema>
 export default function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { isAuthenticated, hydrated, loginWithTokens } = useAuthStore()
+  const { isAuthenticated, hydrated, loginWithToken } = useAuthStore()
   const [showPassword, setShowPassword] = useState(false)
   const [serverError, setServerError] = useState<string | null>(null)
 
@@ -38,7 +38,7 @@ export default function LoginPage() {
     setServerError(null)
     try {
       const { tokens, user } = await login(values.username, values.password)
-      loginWithTokens(tokens.access, tokens.refresh, user)
+      loginWithToken(tokens.access, user)
       toast.success(`Welcome back, ${user.first_name || user.username}!`)
       navigate(from, { replace: true })
     } catch (err) {

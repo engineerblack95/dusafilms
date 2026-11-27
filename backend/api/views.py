@@ -19,9 +19,12 @@ from django.utils import timezone
 from django.utils.text import slugify
 from rest_framework import viewsets, generics, status, filters, mixins
 from rest_framework.decorators import action
+from rest_framework.views import APIView
 from rest_framework.permissions import AllowAny, IsAuthenticated, IsAuthenticatedOrReadOnly
 from rest_framework.response import Response
 from rest_framework_simplejwt.views import TokenObtainPairView
+from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.exceptions import TokenError
 from django_filters.rest_framework import DjangoFilterBackend
 
 from movies.models import (
@@ -717,6 +720,109 @@ class ContactMessageCreateView(generics.CreateAPIView):
 # -----------------------------
 # AUTH (JWT)
 # -----------------------------
+
+# Phase 11: additive httpOnly refresh-cookie flow. Legacy /auth/token/ and
+# /auth/token/refresh/ remain unchanged for existing clients.
+COOKIE_REFRESH_NAME = 'dusa_refresh_token'
+COOKIE_REFRESH_PATH = '/api/v1/auth/'
+COOKIE_AUTH_HEADER = 'X-Cookie-Auth'
+
+
+def _cookie_auth_allowed(request) -> bool:
+    """Reject simple cross-site POSTs; a custom header forces a CORS preflight."""
+    return request.headers.get(COOKIE_AUTH_HEADER, '').lower() == 'true'
+
+
+def _set_refresh_cookie(response, token: str):
+    lifetime = settings.SIMPLE_JWT['REFRESH_TOKEN_LIFETIME']
+    response.set_cookie(
+        COOKIE_REFRESH_NAME,
+        token,
+        max_age=int(lifetime.total_seconds()),
+        path=COOKIE_REFRESH_PATH,
+        httponly=True,
+        # SameSite=None requires Secure. Loopback origins are treated as secure
+        # by modern browsers, so local Vite dev still receives the cookie.
+        secure=True,
+        samesite='None',
+    )
+    return response
+
+
+def _delete_refresh_cookie(response):
+    response.delete_cookie(
+        COOKIE_REFRESH_NAME,
+        path=COOKIE_REFRESH_PATH,
+        samesite='None',
+    )
+    return response
+
+
+class CookieTokenObtainPairView(TokenObtainPairView):
+    """POST /api/v1/auth/token/cookie/ — same login, refresh token in an httpOnly cookie."""
+
+    def post(self, request, *args, **kwargs):
+        if not _cookie_auth_allowed(request):
+            return Response(
+                {'detail': 'Cookie auth header required.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        response = super().post(request, *args, **kwargs)
+        if response.status_code == status.HTTP_200_OK:
+            refresh = response.data.pop('refresh', None)
+            if refresh:
+                _set_refresh_cookie(response, refresh)
+        return response
+
+
+class CookieTokenRefreshView(APIView):
+    """POST /api/v1/auth/token/cookie/refresh/ — exchange the cookie for a new access token."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def post(self, request):
+        if not _cookie_auth_allowed(request):
+            return Response(
+                {'detail': 'Cookie auth header required.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        token = request.COOKIES.get(COOKIE_REFRESH_NAME)
+        if not token:
+            return Response(
+                {'detail': 'Refresh cookie not found.'},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        try:
+            refresh = RefreshToken(token)
+            access = str(refresh.access_token)
+        except TokenError:
+            response = Response(
+                {'detail': 'Invalid or expired refresh token.'},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+            return _delete_refresh_cookie(response)
+
+        return Response({'access': access})
+
+
+class CookieLogoutView(APIView):
+    """POST /api/v1/auth/token/cookie/logout/ — clear the refresh cookie."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def post(self, request):
+        if not _cookie_auth_allowed(request):
+            return Response(
+                {'detail': 'Cookie auth header required.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return _delete_refresh_cookie(Response({'detail': 'Signed out.'}))
+
 
 class RegisterView(generics.CreateAPIView):
     """POST /api/v1/auth/register/ - creates user (Profile auto-created by signals)."""
