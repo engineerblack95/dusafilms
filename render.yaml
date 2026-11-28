@@ -66,3 +66,5 @@ databases:
   - name: dusafilms-db
     databaseName: dusafilms_db
     user: dusafilms_app
+    # Free tier works in a Hobby workspace with no card; it expires after 30 days.
+    plan: free

@@ -153,12 +153,20 @@ Rate limits: anonymous 30 req/min, authenticated 120 req/min
 > Use the root `render.yaml` blueprint. `backend/Procfile` and `backend/build.sh`
 > are legacy helpers kept for existing dashboard services.
 
+**Live deployment (Hobby workspace):**
+- Frontend: `https://dusafilms-frontend.onrender.com`
+- API: `https://dusafilms-api.onrender.com/api/v1`
+- Health: `https://dusafilms-api.onrender.com/health`
+- Database: free PostgreSQL in Oregon (expires after 30 days unless upgraded).
+
 **Deploy checklist:**
-- [ ] Set `CORS_ALLOWED_ORIGINS` on the backend to the deployed frontend URL
-- [ ] Set `FRONTEND_URL` on the backend to the deployed frontend origin (emails use it)
-- [ ] Set `VITE_API_URL` on the frontend to the deployed backend URL
-- [ ] Verify `/health` returns `{"status": "ok", "database": true}`
+- [x] Set `CORS_ALLOWED_ORIGINS` on the backend to the deployed frontend URL
+- [x] Set `FRONTEND_URL` on the backend to the deployed frontend origin (emails use it)
+- [x] Set `VITE_API_URL` on the frontend to the deployed backend URL
+- [x] Verify `/health` returns `{"status": "ok", "database": true}`
 - [ ] Create a real admin via `python manage.py createsuperuser` in the Render shell
+- [ ] Add `CLOUDINARY_URL` (or the explicit Cloudinary triple) for uploads/playback
+- [ ] Add `BREVO_API_KEY` (or SMTP vars) for real email delivery
 
 ## Security notes / tradeoffs
 
