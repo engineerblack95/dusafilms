@@ -16,6 +16,18 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
 
+def _env_list(name, default=()):
+    """Parse a comma-separated env var into a clean list of strings."""
+    raw = os.getenv(name)
+    if raw is None:
+        return list(default)
+    return [part.strip() for part in raw.split(',') if part.strip()]
+
+
+# Absolute URL of the SPA (emails, deep links, CSRF and production CORS).
+FRONTEND_URL = os.getenv('FRONTEND_URL', 'http://localhost:5173').rstrip('/')
+
+
 # ==================================================
 # SECURITY
 # ==================================================
@@ -26,20 +38,16 @@ DEBUG = os.getenv("DEBUG", "False") == "True"
 # ==================================================
 # HOST & PROXY (THIS FIXES 400 ERROR)
 # ==================================================
-ALLOWED_HOSTS = [
-    "dusafilms-l94p.onrender.com",
-    ".onrender.com",
-    "localhost",
-    "127.0.0.1",
-    
-    
-]
+ALLOWED_HOSTS = _env_list(
+    'ALLOWED_HOSTS',
+    ['.onrender.com', 'localhost', '127.0.0.1'],
+)
 
 USE_X_FORWARDED_HOST = True
 
-CSRF_TRUSTED_ORIGINS = [
-    "https://dusafilms-l94p.onrender.com",
-]
+CSRF_TRUSTED_ORIGINS = _env_list('CSRF_TRUSTED_ORIGINS')
+if FRONTEND_URL and FRONTEND_URL not in CSRF_TRUSTED_ORIGINS:
+    CSRF_TRUSTED_ORIGINS.append(FRONTEND_URL)
 
 # Local development: allow form POSTs over plain http (no effect in production)
 if DEBUG:
@@ -91,6 +99,7 @@ MIDDLEWARE = [
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
+    'django.middleware.clickjacking.XFrameOptionsMiddleware',
       'analytics.middleware.WatchSessionMiddleware',
     
 ]
@@ -124,13 +133,14 @@ TEMPLATES = [
 # ===============================
 DATABASE_URL = os.getenv("DATABASE_URL")
 
-if DATABASE_URL and not DEBUG:
-    # Production (Render)
+if DATABASE_URL:
+    # Render injects DATABASE_URL; honour it in every environment so a stray
+    # DEBUG=True never silently points a deployed service at local Postgres.
     DATABASES = {
         "default": dj_database_url.config(
             default=DATABASE_URL,
             conn_max_age=600,
-            ssl_require=True,
+            ssl_require=not DEBUG,
         )
     }
 else:
@@ -171,6 +181,17 @@ STATIC_URL = '/static/'
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
+
+# Django 4.2+ canonical storage mapping. The legacy settings above remain for
+# older tooling; STORAGES is authoritative on the deployed Django version.
+STORAGES = {
+    "default": {
+        "BACKEND": "cloudinary_storage.storage.MediaCloudinaryStorage",
+    },
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+    },
+}
 
 # ==================================================
 # MEDIA (local dev serving; production uses Cloudinary)
@@ -219,6 +240,11 @@ if not DEBUG:
     SECURE_SSL_REDIRECT = True
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+    # Render's probe and cheap status stubs must answer without an HTTPS redirect.
+    SECURE_REDIRECT_EXEMPT = [r'^health/?$', r'^v1/models/?$']
+    SECURE_HSTS_SECONDS = 31_536_000
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
 
 # ==================================================
 # DEFAULT AUTO FIELD
@@ -243,9 +269,9 @@ LOGGING = {
 }
 ADMIN_DEBUG_TOKEN = os.getenv("ADMIN_DEBUG_TOKEN")
 
-# DISABLE security headers that block video
-SECURE_CONTENT_TYPE_NOSNIFF = False
-X_FRAME_OPTIONS = 'SAMEORIGIN'
+# Media lives on Cloudinary, so strict MIME checking does not block playback.
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = 'DENY'
 
 # NOTE: video files are served from Cloudinary/archive.org, not this origin,
 # so blanket CORS is no longer needed — CORS is env-driven below (Phase 8).
@@ -288,8 +314,7 @@ try:
 except ValueError:
     DOWNLOAD_URL_TTL_SECONDS = 300
 
-# Absolute URL of the SPA (used by emails / deep links in later phases).
-FRONTEND_URL = os.getenv('FRONTEND_URL', 'http://localhost:5173')
+# FRONTEND_URL is defined near the top so host/CORS/CSRF can share it.
 
 # ==================================================
 # REST API (Phase 2)
@@ -347,8 +372,10 @@ elif DEBUG:
         'http://localhost:5175',
         'http://127.0.0.1:5175',
     ]
-# In production without CORS_ALLOWED_ORIGINS set, CORS stays disabled
-# (same-origin), matching the current template-based site.
+elif FRONTEND_URL and not FRONTEND_URL.startswith('http://localhost'):
+    # Production fallback: one configured SPA origin is enough for the API.
+    CORS_ALLOWED_ORIGINS = [FRONTEND_URL]
+# With no override in production, CORS stays disabled (same-origin).
 CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOW_HEADERS = (*default_headers, 'x-cookie-auth')
 

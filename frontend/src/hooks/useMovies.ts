@@ -109,6 +109,7 @@ export function useSubscribeCategory() {
     mutationFn: (slug: string) => subscribeCategory(slug),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['categories'] })
+      queryClient.invalidateQueries({ queryKey: ['notification-preferences'] })
     },
   })
 }
@@ -119,6 +120,7 @@ export function useUnsubscribeCategory() {
     mutationFn: (slug: string) => unsubscribeCategory(slug),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['categories'] })
+      queryClient.invalidateQueries({ queryKey: ['notification-preferences'] })
     },
   })
 }

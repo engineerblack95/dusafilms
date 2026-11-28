@@ -3,7 +3,7 @@
 Cinema-grade movie streaming platform, decoupled architecture:
 
 - **Backend** — Django 5.2 + PostgreSQL + Django REST Framework, JSON API under `/api/v1/`
-  (JWT auth via SimpleJWT). The original template-based HTML site still works unchanged.
+  (JWT auth via SimpleJWT). Legacy templates are retained but the HTML routes are not mounted.
 - **Frontend** — React 19 + TypeScript 7 + Vite + Tailwind CSS 3 + TanStack Query +
   Zustand + React Hook Form/Zod + framer-motion. Premium cinema-style dark UI.
 
@@ -149,8 +149,8 @@ Rate limits: anonymous 30 req/min, authenticated 120 req/min
    - build: `npm ci && npm run build`, publish path `dist`
    - env var: `VITE_API_URL=https://<your-backend-url>.onrender.com/api/v1`
 
-> ⚠️ The legacy blueprint at `backend/render.yaml` is superseded by the root
-> one — use the root file (or the Render dashboard) for new deploys.
+> Use the root `render.yaml` blueprint. `backend/Procfile` and `backend/build.sh`
+> are legacy helpers kept for existing dashboard services.
 
 **Deploy checklist:**
 - [ ] Set `CORS_ALLOWED_ORIGINS` on the backend to the deployed frontend URL
@@ -165,8 +165,11 @@ Rate limits: anonymous 30 req/min, authenticated 120 req/min
   token now lives in an httpOnly cookie via `/auth/token/cookie/`. Legacy token
   routes remain unchanged. Logout clears the cookie, but server-side blacklisting
   is not enabled, so a copied cookie stays valid until it expires.
-- `SECURE_CONTENT_TYPE_NOSNIFF` is disabled because the legacy HTML site
-  streams video; revisit when video moves fully to object storage/HLS.
+- Strict MIME sniffing and clickjacking headers are enabled; media is served
+  from object storage, so they do not interfere with playback.
+- Movie detail payloads keep the legacy `hls_url`/`download_link` field names but
+  always return `null`; watermarked playback comes only from the authenticated
+  `/movies/<slug>/stream/` endpoint and signed files from `/download/`.
 
 ## Known limitations (honest list)
 
@@ -174,6 +177,7 @@ Rate limits: anonymous 30 req/min, authenticated 120 req/min
   baked watermark. DRM and per-title encryption are still absent.
 - Premium billing and entitlements are not implemented; `/premium` is an informational page that separates features available today from planned perks.
 - Cast/crew are admin-managed; profiles exist but bios/photos depend on admin-entered data.
-- Thumbnails double as hero backdrops; dedicated backdrop art would look better.
-- Search is DRF `SearchFilter` (title/description contains) — fine at small
-  scale, Postgres full-text search would scale better.
+- Dedicated backdrop art is supported via `hero_url`, but many titles still fall
+  back to their thumbnail.
+- Search uses Postgres full-text ranking with optional category/order filters;
+  typo tolerance and faceted counts are not implemented yet.

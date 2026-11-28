@@ -18,6 +18,16 @@ class WatchSessionMiddleware(MiddlewareMixin):
         # ==========================================
         if request.path.startswith('/static'):
             return None
+
+        # ==========================================
+        # SKIP JSON API + PROBES — no HTML watch sessions/cookies here
+        # ==========================================
+        if (
+            request.path.startswith('/api/')
+            or request.path.startswith('/health')
+            or request.path.startswith('/v1/models')
+        ):
+            return None
         
         # ==========================================
         # YOUR ORIGINAL CODE (unchanged)

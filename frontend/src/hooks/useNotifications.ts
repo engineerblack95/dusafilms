@@ -12,11 +12,12 @@ export function useNotifications() {
   })
 }
 
-export function useNotificationPreferences() {
+export function useNotificationPreferences(enabled = true) {
   return useQuery({
     queryKey: ['notification-preferences'],
     queryFn: fetchNotificationPreferences,
     staleTime: 60_000,
+    enabled,
   })
 }
 

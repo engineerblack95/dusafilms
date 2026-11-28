@@ -30,7 +30,9 @@ services:
         sync: false
       - key: CLOUDINARY_URL
         sync: false
-      # Replace with the real frontend URL after the first deploy
+      # Used by password-reset/new-movie emails and CSRF trust.
+      - key: FRONTEND_URL
+        value: "https://dusafilms-frontend.onrender.com"
       - key: CORS_ALLOWED_ORIGINS
         value: "https://dusafilms-frontend.onrender.com"
       - key: THROTTLE_ANON_RATE
@@ -48,7 +50,7 @@ services:
     buildCommand: npm ci && npm run build
     staticPublishPath: dist
     envVars:
-      # Replace host with the real backend URL after the first deploy
+      # Matches the api service name above; override if Render assigns a different host.
       - key: VITE_API_URL
         value: "https://dusafilms-api.onrender.com/api/v1"
     routes:

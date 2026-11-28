@@ -6,15 +6,25 @@ from django.http import JsonResponse
 from django.views.generic.base import RedirectView
 
 def api_health(request):
-    """GET /health — cheap liveness probe (touches the DB)."""
+    """GET /health — cheap readiness probe (touches the DB)."""
+    import logging
+
     from django.db import connection
+
+    logger = logging.getLogger(__name__)
     try:
         with connection.cursor() as cursor:
             cursor.execute('SELECT 1')
         db_ok = True
     except Exception:
+        logger.exception('Health probe database check failed')
         db_ok = False
-    return JsonResponse({'status': 'ok' if db_ok else 'degraded', 'database': db_ok})
+
+    status_code = 200 if db_ok else 503
+    return JsonResponse(
+        {'status': 'ok' if db_ok else 'degraded', 'database': db_ok},
+        status=status_code,
+    )
 
 def api_models_stub(request):
     """

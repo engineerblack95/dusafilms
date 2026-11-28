@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Play, Bookmark, Star, ArrowLeft, Send, Bell, BellOff, Download, Users } from 'lucide-react'
@@ -9,6 +9,7 @@ import { api } from '@/api/client'
 import { fetchDownload } from '@/api/movies'
 import { useAuthStore } from '@/store/authStore'
 import { useMovie, useSimilar, useSubscribeCategory, useUnsubscribeCategory } from '@/hooks/useMovies'
+import { useNotificationPreferences } from '@/hooks/useNotifications'
 import { getApiErrorMessage } from '@/lib/apiErrors'
 import { formatRating, formatTimeAgo } from '@/lib/utils'
 import type { CastMember, Category, Comment, Paginated } from '@/types'
@@ -362,16 +363,20 @@ function genreObjects(genres: Array<string | Category> | undefined): Category[] 
 }
 
 /**
- * Genre pills that double as subscribe toggles (Phase 1).
- * Initial state is unknown per genre, so the first click subscribes and the
- * response drives the icon from then on.
+ * Genre pills that double as subscribe toggles. Signed-in viewers start from
+ * their saved notification preferences instead of assuming every genre is off.
  */
 function GenreChips({ genres }: { genres: Category[] }) {
   const navigate = useNavigate()
   const { isAuthenticated } = useAuthStore()
   const subscribe = useSubscribeCategory()
   const unsubscribe = useUnsubscribeCategory()
-  const [subscribed, setSubscribed] = useState<Record<string, boolean>>({})
+  const preferences = useNotificationPreferences(isAuthenticated)
+  const [overrides, setOverrides] = useState<Record<string, boolean>>({})
+  const followedSlugs = useMemo(
+    () => new Set((preferences.data ?? []).map((pref) => pref.category_slug)),
+    [preferences.data],
+  )
 
   if (genres.length === 0) return null
 
@@ -381,11 +386,13 @@ function GenreChips({ genres }: { genres: Category[] }) {
       navigate('/login')
       return
     }
-    const isOn = Boolean(subscribed[genre.slug])
+    const isOn = genre.slug in overrides
+      ? overrides[genre.slug]
+      : followedSlugs.has(genre.slug)
     const mutation = isOn ? unsubscribe : subscribe
     mutation.mutate(genre.slug, {
       onSuccess: (data) => {
-        setSubscribed((prev) => ({ ...prev, [genre.slug]: data.subscribed }))
+        setOverrides((prev) => ({ ...prev, [genre.slug]: data.subscribed }))
         toast.success(data.detail)
       },
       onError: (error: unknown) => toast.apiError(error, 'Could not update your genre subscription.'),
@@ -395,7 +402,9 @@ function GenreChips({ genres }: { genres: Category[] }) {
   return (
     <div className="flex flex-wrap items-center gap-2" aria-label="Genres">
       {genres.map((genre) => {
-        const isOn = Boolean(subscribed[genre.slug])
+        const isOn = genre.slug in overrides
+          ? overrides[genre.slug]
+          : followedSlugs.has(genre.slug)
         return (
           <button
             key={genre.id}
