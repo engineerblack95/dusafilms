@@ -23,7 +23,7 @@ import {
 } from 'lucide-react'
 import { Logo } from '@/components/Logo'
 import { Avatar } from '@/components/ui/Avatar'
-import { toast } from '@/components/ui/Toast'
+import { toast } from '@/lib/toastStore'
 import { useAuthStore } from '@/store/authStore'
 import { useUiStore } from '@/store/uiStore'
 import { fetchCategories } from '@/api/movies'

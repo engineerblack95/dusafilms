@@ -7,7 +7,7 @@ import { useNavigate } from 'react-router-dom'
 import { Bookmark, History, LogOut, Shield, User } from 'lucide-react'
 import { api } from '@/api/client'
 import { useAuthStore } from '@/store/authStore'
-import { toast } from '@/components/ui/Toast'
+import { toast } from '@/lib/toastStore'
 import type { Paginated, WatchLaterEntry, WatchProgressEntry } from '@/types'
 
 export default function ProfilePage() {
