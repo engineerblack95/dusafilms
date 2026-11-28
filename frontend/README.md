@@ -28,7 +28,7 @@ client; the backend owns uploads and signing.
 - `src/components/ui/` — shared buttons, cards, rows, toasts, error states
 - `src/hooks/` — TanStack Query hooks
 - `src/layouts/` — public shell, sidebar, mobile navigation
-- `src/pages/` — routed screens (catalog, detail, watch, auth, settings, premium)
+- `src/pages/` — routed screens (catalog, detail, watch, auth, settings, about, premium)
 - `src/store/` — Zustand auth/UI state
 - `src/lib/` — API error formatting, Cloudinary helpers, toast store
 

@@ -1,7 +1,8 @@
 import axios from 'axios'
 import { api } from './client'
 import type {
-  Movie, Paginated, Category, TeamMember, Announcement, ContinueWatchingEntry,
+  Movie, Paginated, Category, CatalogFacets, TeamMember, Announcement,
+  ContactMessage, ContinueWatchingEntry,
 } from '@/types'
 
 /** Typed fetchers used by TanStack Query hooks. */
@@ -141,6 +142,12 @@ export async function fetchCategories(): Promise<Category[]> {
   return unwrapList<Category>(data)
 }
 
+/** GET /catalog/facets/ — public filter choices from published movies. */
+export async function fetchCatalogFacets(): Promise<CatalogFacets> {
+  const { data } = await api.get('/catalog/facets/')
+  return data
+}
+
 export async function fetchTeam(): Promise<TeamMember[]> {
   const { data } = await api.get('/team/')
   return unwrapList<TeamMember>(data)
@@ -149,4 +156,14 @@ export async function fetchTeam(): Promise<TeamMember[]> {
 export async function fetchAnnouncements(): Promise<Announcement[]> {
   const { data } = await api.get('/announcements/')
   return unwrapList<Announcement>(data)
+}
+
+/** POST /contact/ — public contact form. */
+export async function sendContactMessage(payload: {
+  name: string
+  email: string
+  message: string
+}): Promise<ContactMessage> {
+  const { data } = await api.post('/contact/', payload)
+  return data
 }

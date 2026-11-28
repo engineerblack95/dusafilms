@@ -94,6 +94,13 @@ export interface Movie {
   related_movies?: Movie[]
 }
 
+/** Phase 18: filter choices derived from every published title. */
+export interface CatalogFacets {
+  languages: string[]
+  maturity_ratings: string[]
+  years: number[]
+}
+
 export interface Reply {
   id: number
   username: string | null
@@ -139,6 +146,14 @@ export interface TeamMember {
   whatsapp: string | null
   linkedin: string | null
   display_order: number
+}
+
+export interface ContactMessage {
+  id: number
+  name: string
+  email: string
+  message: string
+  created_at: string
 }
 
 export interface User {

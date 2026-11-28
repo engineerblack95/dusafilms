@@ -1,11 +1,12 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  fetchMovie, fetchMovieRow, fetchMovies, fetchCategories,
+  fetchMovie, fetchMovieRow, fetchMovies, fetchCategories, fetchCatalogFacets,
   fetchContinueWatching, fetchSimilar, searchMovies, fetchStream,
-  subscribeCategory, unsubscribeCategory, trackMovieView,
+  fetchTeam, fetchAnnouncements, subscribeCategory, unsubscribeCategory,
+  trackMovieView,
 } from '@/api/movies'
 import { useAuthStore } from '@/store/authStore'
-import type { Movie, Paginated } from '@/types'
+import type { Announcement, CatalogFacets, Movie, Paginated, TeamMember } from '@/types'
 
 const ROW_STALE = 2 * 60_000
 
@@ -129,6 +130,30 @@ export function useCategories() {
   return useQuery({
     queryKey: ['categories'],
     queryFn: fetchCategories,
+    staleTime: 5 * 60_000,
+  })
+}
+
+export function useCatalogFacets() {
+  return useQuery<CatalogFacets>({
+    queryKey: ['catalog-facets'],
+    queryFn: fetchCatalogFacets,
+    staleTime: 10 * 60_000,
+  })
+}
+
+export function useTeam() {
+  return useQuery<TeamMember[]>({
+    queryKey: ['team'],
+    queryFn: fetchTeam,
+    staleTime: 30 * 60_000,
+  })
+}
+
+export function useAnnouncements() {
+  return useQuery<Announcement[]>({
+    queryKey: ['announcements'],
+    queryFn: fetchAnnouncements,
     staleTime: 5 * 60_000,
   })
 }

@@ -54,6 +54,7 @@ auth_urls = [
 
 urlpatterns = [
     path('auth/', include(auth_urls)),
+    path('catalog/facets/', views.CatalogFacetsView.as_view(), name='catalog-facets'),
     path('contact/', views.ContactMessageCreateView.as_view(), name='contact'),
     # Phase 2: the player PATCHes the collection; the router only maps PATCH
     # to detail routes, so expose the collection verb explicitly here.

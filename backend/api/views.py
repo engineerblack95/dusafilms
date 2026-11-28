@@ -169,6 +169,36 @@ def _signed_download_url(public_id: str, filename: str) -> str:
 
 
 # -----------------------------
+# CATALOG FACETS
+# -----------------------------
+
+class CatalogFacetsView(APIView):
+    """GET /api/v1/catalog/facets/ — public filter values from published titles."""
+
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        published = Movie.objects.filter(is_published=True)
+        languages = list(
+            published.exclude(language__isnull=True).exclude(language='')
+            .order_by('language').values_list('language', flat=True).distinct()
+        )
+        maturity_ratings = list(
+            published.exclude(maturity_rating__isnull=True).exclude(maturity_rating='')
+            .order_by('maturity_rating').values_list('maturity_rating', flat=True).distinct()
+        )
+        years = list(
+            published.exclude(release_year__isnull=True)
+            .order_by('-release_year').values_list('release_year', flat=True).distinct()
+        )
+        return Response({
+            'languages': languages,
+            'maturity_ratings': maturity_ratings,
+            'years': years,
+        })
+
+
+# -----------------------------
 # MOVIES & CATEGORIES
 # -----------------------------
 

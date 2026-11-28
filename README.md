@@ -87,6 +87,7 @@ used by Render uptime monitoring.
 | `auth/settings/` | PATCH | JWT |
 | `auth/password/` | POST | JWT |
 | `auth/password/reset/request/` · `auth/password/reset/confirm/` | POST | public |
+| `catalog/facets/` | GET | public |
 | `announcements/`, `team/`, `contact/` | GET · POST | public |
 
 `GET /auth/me/` stays read-only; `/settings` uses `PATCH /auth/settings/`
@@ -180,4 +181,4 @@ Rate limits: anonymous 30 req/min, authenticated 120 req/min
 - Dedicated backdrop art is supported via `hero_url`, but many titles still fall
   back to their thumbnail.
 - Search uses Postgres full-text ranking with optional category/order filters;
-  typo tolerance and faceted counts are not implemented yet.
+  typo tolerance and per-option facet counts are not implemented yet.

@@ -14,7 +14,7 @@ import {
   Settings,
   LogIn,
   LogOut,
-  Globe,
+  Info,
   Crown,
   Shield,
   ChevronsLeft,
@@ -41,6 +41,7 @@ const secondaryNav = [
   { to: '/search', label: 'Search', icon: Search },
   { to: '/notifications', label: 'Notifications', icon: Bell },
   { to: '/people', label: 'People', icon: Users },
+  { to: '/about', label: 'About', icon: Info },
   { to: '/profile', label: 'Profile', icon: User },
   { to: '/settings', label: 'Settings', icon: Settings },
 ]
@@ -95,7 +96,7 @@ export function Sidebar() {
         </ul>
       </nav>
 
-      {/* 4. Bottom: premium upsell, language placeholder, auth */}
+      {/* 4. Bottom: premium upsell and auth */}
       <div className="space-y-3 border-t border-ink-border p-3">
         {!collapsed && (
           <Link
@@ -110,20 +111,6 @@ export function Sidebar() {
             </span>
           </Link>
         )}
-
-        <button
-          type="button"
-          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-white transition hover:bg-white/5 hover:text-white"
-          aria-label="Language: English (placeholder)"
-        >
-          <Globe className="h-5 w-5 shrink-0" aria-hidden />
-          {!collapsed && (
-            <span className="flex-1 text-left">
-              EN
-              <span className="ml-1 text-xs text-hint-white">· RW · FR</span>
-            </span>
-          )}
-        </button>
 
         {/* Admin dashboard — staff accounts only */}
         {isAuthenticated && user?.is_staff && (

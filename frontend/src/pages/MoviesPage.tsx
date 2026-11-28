@@ -3,7 +3,7 @@ import { RotateCcw, Search as SearchIcon } from 'lucide-react'
 import {
   Button, Input, MovieGrid, SectionHeading, Select,
 } from '@/components/ui'
-import { useCategories, useMovieCatalog } from '@/hooks/useMovies'
+import { useCategories, useCatalogFacets, useMovieCatalog } from '@/hooks/useMovies'
 import { useDebounce } from '@/hooks/useDebounce'
 import type { Movie } from '@/types'
 
@@ -32,6 +32,7 @@ export default function MoviesPage() {
 
   const debouncedQuery = useDebounce(query, 400)
   const { data: categories } = useCategories()
+  const facets = useCatalogFacets()
 
   const params = useMemo(() => ({
     ...(debouncedQuery ? { search: debouncedQuery } : {}),
@@ -52,31 +53,34 @@ export default function MoviesPage() {
 
   const years = useMemo(() => {
     const values = new Set<number>(
-      Array.from({ length: 31 }, (_, index) => CURRENT_YEAR - index),
+      facets.data?.years?.length
+        ? facets.data.years
+        : Array.from({ length: 31 }, (_, index) => CURRENT_YEAR - index),
     )
     movies.forEach((movie) => {
       if (movie.release_year) values.add(movie.release_year)
     })
+    if (year) values.add(Number(year))
     return Array.from(values).sort((a, b) => b - a)
-  }, [movies])
+  }, [facets.data, movies, year])
 
   const languages = useMemo(() => {
-    const values = new Set<string>()
+    const values = new Set<string>(facets.data?.languages ?? [])
     movies.forEach((movie) => {
       if (movie.language) values.add(movie.language)
     })
     if (language) values.add(language)
     return Array.from(values).sort()
-  }, [movies, language])
+  }, [facets.data, movies, language])
 
   const maturityOptions = useMemo(() => {
-    const values = new Set<string>()
+    const values = new Set<string>(facets.data?.maturity_ratings ?? [])
     movies.forEach((movie) => {
       if (movie.maturity_rating) values.add(movie.maturity_rating)
     })
     if (maturity) values.add(maturity)
     return Array.from(values).sort()
-  }, [movies, maturity])
+  }, [facets.data, movies, maturity])
 
   const hasFilters = Boolean(
     debouncedQuery || category || genre || year || language || maturity
