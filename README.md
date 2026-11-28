@@ -139,13 +139,15 @@ Rate limits: anonymous 30 req/min, authenticated 120 req/min
 `render.yaml` at the repo root defines three things:
 1. **PostgreSQL** database
 2. **Web service** — Python, root dir `backend/`:
-   - build: `pip install -r requirements.txt && python manage.py migrate --noinput && python manage.py collectstatic --noinput`
+   - build: `pip install -r requirements.txt && python manage.py migrate --noinput && python manage.py createsu && python manage.py collectstatic --noinput`
    - start: `gunicorn dusa.wsgi:application`
    - health check path: `/health`
    - required env vars: `DATABASE_URL` (from DB), `DJANGO_SECRET_KEY` (generated),
      `DEBUG=False`, `BREVO_API_KEY`, `DEFAULT_FROM_EMAIL`, `FRONTEND_URL`,
-     `CLOUDINARY_URL`,
-     `CORS_ALLOWED_ORIGINS=https://<your-frontend-url>.onrender.com`
+     `CLOUDINARY_URL`, `ADMIN_USERNAME` / `ADMIN_EMAIL` / `ADMIN_PASSWORD`,
+     `CORS_ALLOWED_ORIGINS=https://<your-frontend-url>.<domain>`
+   - `createsu` is idempotent: it creates the admin once from the env vars above
+     and skips on later deploys, so no Render Shell is required.
 3. **Static site** — root dir `frontend/`:
    - build: `npm ci && npm run build`, publish path `dist`
    - env var: `VITE_API_URL=https://<your-backend-url>.onrender.com/api/v1`
@@ -154,7 +156,8 @@ Rate limits: anonymous 30 req/min, authenticated 120 req/min
 > are legacy helpers kept for existing dashboard services.
 
 **Live deployment (Hobby workspace):**
-- Frontend: `https://dusafilms-frontend.onrender.com`
+- Frontend: `https://dusafilms.vercel.app`
+- Alternative Render static site: `https://dusafilms-frontend.onrender.com`
 - API: `https://dusafilms-api.onrender.com/api/v1`
 - Health: `https://dusafilms-api.onrender.com/health`
 - Database: free PostgreSQL in Oregon (expires after 30 days unless upgraded).
@@ -164,9 +167,9 @@ Rate limits: anonymous 30 req/min, authenticated 120 req/min
 - [x] Set `FRONTEND_URL` on the backend to the deployed frontend origin (emails use it)
 - [x] Set `VITE_API_URL` on the frontend to the deployed backend URL
 - [x] Verify `/health` returns `{"status": "ok", "database": true}`
-- [ ] Create a real admin via `python manage.py createsuperuser` in the Render shell
-- [ ] Add `CLOUDINARY_URL` (or the explicit Cloudinary triple) for uploads/playback
-- [ ] Add `BREVO_API_KEY` (or SMTP vars) for real email delivery
+- [x] Create the admin with the idempotent `createsu` bootstrap (no Render Shell)
+- [x] Add `CLOUDINARY_URL` for uploads/playback
+- [x] Add `BREVO_API_KEY` and `DEFAULT_FROM_EMAIL` for real email delivery
 
 ## Security notes / tradeoffs
 

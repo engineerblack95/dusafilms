@@ -11,6 +11,7 @@ services:
       pip install --upgrade pip
       pip install -r requirements.txt
       python manage.py migrate --noinput
+      python manage.py createsu
       python manage.py collectstatic --noinput
     startCommand: gunicorn dusa.wsgi:application
     healthCheckPath: /health
@@ -30,11 +31,18 @@ services:
         sync: false
       - key: CLOUDINARY_URL
         sync: false
+      # Idempotent bootstrap for the admin account (no Render Shell needed).
+      - key: ADMIN_USERNAME
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
       # Used by password-reset/new-movie emails and CSRF trust.
       - key: FRONTEND_URL
-        value: "https://dusafilms-frontend.onrender.com"
+        value: "https://dusafilms.vercel.app"
       - key: CORS_ALLOWED_ORIGINS
-        value: "https://dusafilms-frontend.onrender.com"
+        value: "https://dusafilms.vercel.app"
       - key: THROTTLE_ANON_RATE
         value: "30/min"
       - key: THROTTLE_USER_RATE
