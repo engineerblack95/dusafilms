@@ -144,7 +144,10 @@ class Phase3APITestCase(APITestCase):
         response = self.client.get(f"/api/v1/movies/{self.movie.slug}/")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         data = response.json()
-        self.assertEqual(data["download_link"], self.movie.download_link)
+        # Legacy field names remain, but the raw master is never returned.
+        self.assertIn("download_link", data)
+        self.assertIsNone(data["download_link"])
+        self.assertNotIn("legacy.example.com", response.content.decode())
         self.assertEqual(
             data["download_endpoint"],
             f"/api/v1/movies/{self.movie.slug}/download/",

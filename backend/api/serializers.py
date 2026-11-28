@@ -30,7 +30,8 @@ class CategorySerializer(serializers.ModelSerializer):
         fields = ['id', 'name', 'slug', 'image_url', 'image', 'movies_count', 'followers_count']
 
     def get_movies_count(self, obj):
-        return obj.movies.count()
+        # Counts shown in public catalogue responses exclude unpublished drafts.
+        return obj.movies.filter(is_published=True).count()
 
     def get_image_url(self, obj):
         try:
@@ -233,9 +234,11 @@ class NotificationPreferenceUpdateSerializer(serializers.Serializer):
 
 class MovieDetailSerializer(MovieListSerializer):
     """Full serializer for the movie detail page."""
-    # Legacy field kept for API compatibility; the UI must use the signed
-    # download endpoint instead.
-    download_link = serializers.URLField(read_only=True)
+    # Legacy field names stay in the payload for API compatibility, but raw
+    # playback/master URLs are never returned: /stream/ and /download/ are the
+    # only authenticated sources for media.
+    download_link = serializers.SerializerMethodField()
+    hls_url = serializers.SerializerMethodField()
     download_endpoint = serializers.SerializerMethodField()
     download_available = serializers.SerializerMethodField()
     related = serializers.SerializerMethodField()
@@ -249,6 +252,14 @@ class MovieDetailSerializer(MovieListSerializer):
             'related', 'related_movies',
             'hls_url', 'trailer_url', 'cast',
         ]
+
+    def get_download_link(self, obj):
+        # Never leak an unwatermarked master, even when a legacy value exists.
+        return None
+
+    def get_hls_url(self, obj):
+        # Playback is watermarked and signed by /stream/ only.
+        return None
 
     def get_download_endpoint(self, obj):
         return f'/api/v1/movies/{obj.slug}/download/'

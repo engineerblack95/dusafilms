@@ -52,9 +52,11 @@ export default function WatchPage() {
   const buffering = usePlayerStore((s) => s.buffering)
 
   const streamPending = isAuthenticated && stream.isLoading
-  const hlsSource = stream.data?.hls_url ?? movie?.hls_url ?? null
+  // Playback metadata comes only from the authenticated /stream/ endpoint;
+  // movie detail payloads intentionally omit raw media URLs.
+  const hlsSource = stream.data?.hls_url ?? null
   const watermarkedHls = hlsSource ? withWatermark(hlsSource) : null
-  const fallbackSource = stream.data?.video_url ?? movie?.video_url ?? null
+  const fallbackSource = stream.data?.video_url ?? null
   const source = streamPending ? null : (watermarkedHls ?? fallbackSource)
   const isHls = Boolean(source && /\.m3u8(\?|$)/i.test(source))
   const resumePercent = stream.data?.progress_percent ?? 0
@@ -356,18 +358,24 @@ export default function WatchPage() {
   }
 
   if (!source) {
+    const needsSignIn = !isAuthenticated
     return (
       <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-black px-6 text-center">
         <p className="text-xl font-bold text-white">{movie.title}</p>
         <p className="max-w-md text-muted-white">
-          No stream is attached to this movie yet. Add a Cloudinary video or an external
-          video URL in the admin panel.
+          {needsSignIn
+            ? 'Sign in to watch this movie.'
+            : 'No stream is attached to this movie yet. Add a Cloudinary video or an external video URL in the admin panel.'}
         </p>
         <div className="flex gap-3">
           <button onClick={() => navigate(-1)} className="text-brand-red hover:underline">
             Go back
           </button>
-          {isAuthenticated && (
+          {needsSignIn ? (
+            <button onClick={() => navigate('/login')} className="text-brand-red hover:underline">
+              Sign in
+            </button>
+          ) : (
             <button onClick={retry} className="text-brand-red hover:underline">
               Retry
             </button>

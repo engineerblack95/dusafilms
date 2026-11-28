@@ -121,7 +121,11 @@ class Movie(models.Model):
 
     @property
     def related_movies(self):
-        return Movie.objects.filter(category=self.category).exclude(id=self.id)[:6]
+        # Public recommendation lists must never surface unpublished drafts.
+        return Movie.objects.filter(
+            category=self.category,
+            is_published=True,
+        ).exclude(id=self.id)[:6]
 
     @property
     def time_ago(self):

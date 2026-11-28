@@ -20,7 +20,10 @@ from django.utils.text import slugify
 from rest_framework import viewsets, generics, status, filters, mixins
 from rest_framework.decorators import action
 from rest_framework.views import APIView
-from rest_framework.permissions import AllowAny, IsAuthenticated, IsAuthenticatedOrReadOnly
+from rest_framework.permissions import (
+    AllowAny, BasePermission, IsAuthenticated, IsAuthenticatedOrReadOnly,
+    SAFE_METHODS,
+)
 from rest_framework.response import Response
 from rest_framework_simplejwt.views import TokenObtainPairView
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -51,6 +54,18 @@ from .serializers import (
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
+
+
+class CanCommentPermission(BasePermission):
+    """Public reads; writes require a signed-in user or an explicit guest name."""
+
+    def has_permission(self, request, view):
+        if request.method in SAFE_METHODS:
+            return True
+        if request.user and request.user.is_authenticated:
+            return True
+        guest_name = request.data.get('guest_name')
+        return bool(guest_name and str(guest_name).strip())
 
 
 def with_watermark(url: str | None) -> str | None:
@@ -170,7 +185,7 @@ class CategoryViewSet(viewsets.ReadOnlyModelViewSet):
     def movies(self, request, slug=None):
         """GET /api/v1/categories/<slug>/movies/"""
         category = self.get_object()
-        movies = category.movies.all()
+        movies = category.movies.filter(is_published=True)
         paginator = self.pagination_class()
         page = paginator.paginate_queryset(movies, request)
         serializer = MovieListSerializer(page, many=True)
@@ -568,7 +583,7 @@ class CommentViewSet(viewsets.ModelViewSet):
     POST /api/v1/comments/                (authenticated user OR guest with guest_name)
     """
     serializer_class = CommentSerializer
-    permission_classes = [IsAuthenticatedOrReadOnly]
+    permission_classes = [CanCommentPermission]
     filter_backends = [filters.OrderingFilter]
     ordering = ['-created_at']
 
@@ -607,7 +622,7 @@ class WatchLaterViewSet(viewsets.ModelViewSet):
             return Response({'detail': 'movie_slug is required.'},
                             status=status.HTTP_400_BAD_REQUEST)
         try:
-            movie = Movie.objects.get(slug=movie_slug)
+            movie = Movie.objects.get(slug=movie_slug, is_published=True)
         except Movie.DoesNotExist:
             return Response({'detail': 'Movie not found.'}, status=status.HTTP_404_NOT_FOUND)
         obj, created = WatchLater.objects.get_or_create(user=request.user, movie=movie)
@@ -634,12 +649,24 @@ class RatingViewSet(viewsets.ModelViewSet):
             return Response({'detail': 'movie_slug and rating are required.'},
                             status=status.HTTP_400_BAD_REQUEST)
         try:
-            movie = Movie.objects.get(slug=movie_slug)
+            rating_value = int(rating)
+        except (TypeError, ValueError):
+            return Response(
+                {'rating': 'Must be a whole number from 1 to 5.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not 1 <= rating_value <= 5:
+            return Response(
+                {'rating': 'Must be between 1 and 5.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            movie = Movie.objects.get(slug=movie_slug, is_published=True)
         except Movie.DoesNotExist:
             return Response({'detail': 'Movie not found.'}, status=status.HTTP_404_NOT_FOUND)
         obj, created = MovieRating.objects.update_or_create(
             user=request.user, movie=movie,
-            defaults={'rating': int(rating)},
+            defaults={'rating': rating_value},
         )
         return Response(
             {'detail': 'Rating saved.', 'average_rating': movie.average_rating,
@@ -671,7 +698,7 @@ class WatchProgressViewSet(viewsets.ModelViewSet):
             return Response({'detail': 'movie_slug and progress_percent are required.'},
                             status=status.HTTP_400_BAD_REQUEST)
         try:
-            movie = Movie.objects.get(slug=movie_slug)
+            movie = Movie.objects.get(slug=movie_slug, is_published=True)
         except Movie.DoesNotExist:
             return Response({'detail': 'Movie not found.'}, status=status.HTTP_404_NOT_FOUND)
         try:
