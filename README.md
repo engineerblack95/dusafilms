@@ -139,7 +139,7 @@ Rate limits: anonymous 30 req/min, authenticated 120 req/min
 `render.yaml` at the repo root defines three things:
 1. **PostgreSQL** database
 2. **Web service** — Python, root dir `backend/`:
-   - build: `pip install -r requirements.txt && python manage.py migrate --noinput && python manage.py createsu && python manage.py collectstatic --noinput`
+   - build: `pip install -r requirements.txt && python manage.py migrate --noinput && python manage.py createsu && python manage.py seed_starter_catalog && python manage.py collectstatic --noinput`
    - start: `gunicorn dusa.wsgi:application`
    - health check path: `/health`
    - required env vars: `DATABASE_URL` (from DB), `DJANGO_SECRET_KEY` (generated),
@@ -148,6 +148,9 @@ Rate limits: anonymous 30 req/min, authenticated 120 req/min
      `CORS_ALLOWED_ORIGINS=https://<your-frontend-url>.<domain>`
    - `createsu` is idempotent: it creates the admin once from the env vars above
      and skips on later deploys, so no Render Shell is required.
+   - `seed_starter_catalog` is idempotent and additive: it creates missing
+     categories, movies, cast, team, and announcements, and only fills blank
+     media fields. Content edited in the admin is never overwritten.
 3. **Static site** — root dir `frontend/`:
    - build: `npm ci && npm run build`, publish path `dist`
    - env var: `VITE_API_URL=https://<your-backend-url>.onrender.com/api/v1`
@@ -177,6 +180,7 @@ Render/static builds still use `VITE_API_URL` as before.
 - [x] Create the admin with the idempotent `createsu` bootstrap (no Render Shell)
 - [x] Add `CLOUDINARY_URL` for uploads/playback
 - [x] Add `BREVO_API_KEY` and `DEFAULT_FROM_EMAIL` for real email delivery
+- [x] Seed the additive starter catalogue (`python manage.py seed_starter_catalog`)
 
 ## Security notes / tradeoffs
 
@@ -195,8 +199,9 @@ Render/static builds still use `VITE_API_URL` as before.
 - **Playback** — HLS and signed downloads are served from Cloudinary with a
   baked watermark. DRM and per-title encryption are still absent.
 - Premium billing and entitlements are not implemented; `/premium` is an informational page that separates features available today from planned perks.
-- Cast/crew are admin-managed; profiles exist but bios/photos depend on admin-entered data.
-- Dedicated backdrop art is supported via `hero_url`, but many titles still fall
-  back to their thumbnail.
+- Cast/crew are admin-managed; the seeded catalogue includes starter profiles,
+  and new titles depend on admin-entered credits.
+- Dedicated backdrop art is supported via `hero_url`. Seeded titles include
+  backdrops; titles added later may fall back to their thumbnail.
 - Search uses Postgres full-text ranking with optional category/order filters;
   typo tolerance and per-option facet counts are not implemented yet.

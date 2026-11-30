@@ -12,6 +12,7 @@ services:
       pip install -r requirements.txt
       python manage.py migrate --noinput
       python manage.py createsu
+      python manage.py seed_starter_catalog
       python manage.py collectstatic --noinput
     startCommand: gunicorn dusa.wsgi:application
     healthCheckPath: /health

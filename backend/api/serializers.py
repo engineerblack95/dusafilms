@@ -384,7 +384,9 @@ class AnnouncementSerializer(serializers.ModelSerializer):
 
 
 class TeamMemberSerializer(serializers.ModelSerializer):
-    display_role = serializers.CharField(read_only=True)
+    # The model exposes get_display_role(); SerializerMethodField publishes it
+    # under the existing `display_role` response field name.
+    display_role = serializers.SerializerMethodField()
     photo_url = serializers.SerializerMethodField()
 
     class Meta:
@@ -399,6 +401,9 @@ class TeamMemberSerializer(serializers.ModelSerializer):
             return obj.photo.url if obj.photo else None
         except Exception:
             return None
+
+    def get_display_role(self, obj):
+        return obj.get_display_role()
 
 
 class ContactMessageSerializer(serializers.ModelSerializer):

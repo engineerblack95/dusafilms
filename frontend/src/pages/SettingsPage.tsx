@@ -81,7 +81,9 @@ function ProfileForm() {
         first_name: values.first_name || '',
         last_name: values.last_name || '',
       })
-      setUser(updated)
+      // /auth/settings/ intentionally omits is_staff; preserve it locally so
+      // the admin link and staff badge survive a profile save.
+      setUser({ ...updated, is_staff: user.is_staff })
       reset({
         username: updated.username,
         email: updated.email,
