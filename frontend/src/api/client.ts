@@ -2,18 +2,29 @@ import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 
 /**
  * Axios instance for the Django REST API.
- * Base URL from env: VITE_API_URL (see .env.local)
+ *
+ * Dev / Render static site: VITE_API_URL (see .env.local / render.yaml).
+ * Vercel: same-origin /api/v1, proxied by vercel.json to the live API. This
+ * keeps the refresh cookie first-party and avoids depending on a dashboard
+ * environment variable that may point at an older backend.
  */
+const configuredApiUrl = import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8000/api/v1'
+const isVercel = typeof window !== 'undefined' && window.location.hostname.endsWith('.vercel.app')
+const apiBaseUrl = import.meta.env.PROD && isVercel ? '/api/v1' : configuredApiUrl
+
 export const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8000/api/v1',
+  baseURL: apiBaseUrl,
   headers: { 'Content-Type': 'application/json' },
 })
 
 /**
- * Django admin dashboard URL — same origin as the API + /admin/.
- * Works in dev (127.0.0.1:8000/admin/) and in production (Render URL/admin/).
+ * Django admin dashboard URL — API origin + /admin/.
+ * Works in dev, on Render, and on Vercel (proxied API origin).
  */
-export const adminUrl = `${String(api.defaults.baseURL ?? '').replace(/\/api\/v1\/?$/, '')}/admin/`
+const adminOrigin = import.meta.env.PROD && isVercel
+  ? 'https://dusafilms-api.onrender.com'
+  : String(api.defaults.baseURL ?? '').replace(/\/api\/v1\/?$/, '')
+export const adminUrl = `${adminOrigin}/admin/`
 
 const ACCESS_KEY = 'dusa_access_token'
 const LEGACY_REFRESH_KEY = 'dusa_refresh_token'

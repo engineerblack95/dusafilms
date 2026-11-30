@@ -162,6 +162,11 @@ Rate limits: anonymous 30 req/min, authenticated 120 req/min
 - Health: `https://dusafilms-api.onrender.com/health`
 - Database: free PostgreSQL in Oregon (expires after 30 days unless upgraded).
 
+`vercel.json` proxies `/api/:path*` to the live API, and the frontend uses the
+same-origin `/api/v1` base on `*.vercel.app`. This keeps the refresh cookie
+first-party and does not depend on the Vercel dashboard `VITE_API_URL` value.
+Render/static builds still use `VITE_API_URL` as before.
+
 **Deploy checklist:**
 - [x] Set `CORS_ALLOWED_ORIGINS` on the backend to the deployed frontend URL
 - [x] Set `FRONTEND_URL` on the backend to the deployed frontend origin (emails use it)
