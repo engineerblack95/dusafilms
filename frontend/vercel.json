@@ -2,10 +2,6 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     {
-      "source": "/pingcheck",
-      "destination": "https://dusafilms-api.onrender.com/health"
-    },
-    {
       "source": "/api/(.*)",
       "destination": "https://dusafilms-api.onrender.com/api/$1"
     }
