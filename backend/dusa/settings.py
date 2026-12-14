@@ -180,10 +180,10 @@ USE_TZ = True
 STATIC_URL = '/static/'
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
-STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
 
-# Django 4.2+ canonical storage mapping. The legacy settings above remain for
-# older tooling; STORAGES is authoritative on the deployed Django version.
+# Django 6.1 uses STORAGES as the authoritative storage config.
+# manifest_strict=False prevents a 500 when a hashed static entry is missing
+# from the manifest (e.g. admin add/change pages on Render after deploy).
 STORAGES = {
     "default": {
         "BACKEND": "cloudinary_storage.storage.MediaCloudinaryStorage",
@@ -192,6 +192,7 @@ STORAGES = {
         "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
     },
 }
+WHITENOISE_MANIFEST_STRICT = False
 
 # ==================================================
 # MEDIA (local dev serving; production uses Cloudinary)
